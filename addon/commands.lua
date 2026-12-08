@@ -282,14 +282,14 @@ if UI.RegisterHomePage then
 			return on .. " of " .. total .. " modules on"
 		end,
 		rows = {
-			{ label = "Move the chat", icon = "cursor",
+			{ label = "Move the chat", icon = "cursor", action = true, -- does something: a link, never a tab
 				value = function()
 					local m = getModule("Placement")
 					return m and m:IsEnabled() and m:IsUnlocked() and "Unlocked" or nil
 				end,
 				desc = "Drag the chat where you want it and see where the chat box goes. Click again to lock it.",
 				onClick = function() private.ToggleMoveChat() end },
-			{ label = "Copy chat", icon = "text",
+			{ label = "Copy chat", icon = "text", action = true,
 				desc = "This chat window's text in a box you can copy from.",
 				onClick = function() private.CopyChat() end },
 			{ label = "Modules on or off", icon = "list",
