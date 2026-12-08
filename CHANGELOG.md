@@ -1,5 +1,8 @@
 # EverlookDB Chat
 
+## Unreleased
+- The copy chat window no longer jumps when you drag it: it follows your mouse and stays where you put it.
+
 ## v0.4.4 (2026-12-08)
 - Move the chat: Esc now cancels and puts the chat (and a free chat box) back exactly where they were. Lock, or a right-click on the chat, keeps the new place.
 - Lock sits on a small "Move the chat" panel that looks the same as in the other EverlookDB addons; you can drag it out of the way.
