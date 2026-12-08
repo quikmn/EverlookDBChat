@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.4.5 (2026-12-08)
 - The copy chat window no longer jumps when you drag it: it follows your mouse and stays where you put it.
 
 ## v0.4.4 (2026-12-08)
