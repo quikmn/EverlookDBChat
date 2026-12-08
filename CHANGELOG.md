@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.4.1 (2026-12-08)
 - The Chat page in the EverlookDB window (/edb) has a picture at the top: a tavern at night, friends talking by the window.
 
 ## v0.4.0 (2026-12-08)
