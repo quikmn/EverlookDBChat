@@ -1,5 +1,9 @@
 # EverlookDB Chat
 
+## Unreleased
+- Move the chat: Esc now cancels and puts the chat (and a free chat box) back exactly where they were. Lock, or a right-click on the chat, keeps the new place.
+- Lock sits on a small "Move the chat" panel that looks the same as in the other EverlookDB addons; you can drag it out of the way.
+
 ## v0.4.3 (2026-12-08)
 - Move the chat has a Cancel button: it leaves the chat (and a free chat box) exactly where they were. Lock, Esc and right-click still keep the new place.
 - Esc in the chat search (Ctrl+F) takes you back to where the chat was scrolled before you searched.

@@ -9,8 +9,11 @@
 --     the chat gets an outline and corner handles, and a ghost of the chat box
 --     shows exactly where it will open (the Chat box module's position). Drag
 --     with the left button, resize from a corner; in Free mode the ghost can be
---     dragged on its own. Escape or right-click locks it. Optional snapping to
---     the screen edges with a margin. "Bottom-left" puts it flush bottom-left.
+--     dragged on its own. A small panel (EverlookUI's mode panel, the same as
+--     every EverlookDB addon's) has Lock, which keeps the new place; right-click
+--     locks too. Escape cancels: the chat and the chat box go back where they
+--     were. Optional snapping to the screen edges with a margin. "Bottom-left"
+--     puts it flush bottom-left.
 --   * While Blizzard's Edit Mode is open the same ghost follows the chat, so the
 --     chat box's place is visible there too.
 --   * Edit Mode owns ChatFrame1 until the chat is placed here. From then on the
@@ -22,7 +25,7 @@
 -- moved with SetPoint/SetSize. Edit Mode is watched with HookScript and
 -- hooksecurefunc only; nothing of Edit Mode is called or written. No
 -- UIPanelWindows, ShowUIPanel, HideUIPanel or UISpecialFrames: Escape is the
--- overlay's own key handler (EverlookUI's CloseOnEscape), which leaves the
+-- mode panel's own key handler (EverlookUI's CloseOnEscape), which leaves the
 -- keyboard alone in combat.
 ---------------------------------------------------------------------------------
 
@@ -446,10 +449,10 @@ EverlookDBChat:AddModuleToLoad(function()
 			dragTick()
 		end)
 
-		-- Toolbar above the chat: Bottom-left, Snap, and Lock (the one primary button).
+		-- Tools above the chat: Bottom-left and Snap. Leaving the mode (Lock, Escape) is the mode panel's.
 		local bar = CreateFrame("Frame", nil, o)
 		bar.eluiTheme = T
-		bar:SetSize(372, 34)
+		bar:SetSize(204, 34)
 		bar:SetClampedToScreen(true)
 		bar:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, P.TAB_HEIGHT + 6)
 		bar.bg = U.Solid(bar, "BACKGROUND", T.bg[1], T.bg[2], T.bg[3], T.bg[4])
@@ -468,20 +471,28 @@ EverlookDBChat:AddModuleToLoad(function()
 			module:UpdateToolbar()
 		end, 96)
 		bar.snap:SetPoint("LEFT", bar.preset, "RIGHT", 4, 0)
-		bar.lock = UI.Button(bar, PL["lock"], function()
-			module:SetUnlocked(false)
-		end, 88, "accent")
-		bar.lock:SetPoint("LEFT", bar.snap, "RIGHT", 4, 0)
-		-- Cancel: out of placement mode with the chat (and a free chat box) back where they were
-		bar.cancel = UI.Button(bar, PL["cancel"], function()
-			module:CancelMove()
-		end, 68)
-		bar.cancel:SetPoint("LEFT", bar.lock, "RIGHT", 4, 0)
 		o.bar = bar
 
+		-- The way out, the same panel every EverlookDB addon shows for a mode: Lock keeps the new place, Escape
+		-- cancels (chat and chat box back where they were). It takes Escape itself and lets go of the keyboard in
+		-- combat; Lock and right-click still work then. panel:Close() runs neither callback.
+		o.panel = UI.ModePanel({
+			name = "EverlookDBChatMovePanel",
+			title = PL["panel_title"],
+			text = PL["panel_text"],
+			button = PL["lock"],
+			hint = PL["panel_hint"],
+			width = 300,
+			onEnd = function()
+				module:SetUnlocked(false)
+			end,
+			onCancel = function()
+				module:CancelMove()
+			end,
+		})
+
 		o:Hide()
-		-- Escape locks (the overlay's own key handler; leaves the keyboard alone in combat).
-		UI.CloseOnEscape(o)
+		-- the overlay going away any other way (the interface hidden) keeps what was done
 		o:HookScript("OnHide", function(self)
 			self.drag = nil
 			if module:IsUnlocked() then
@@ -506,6 +517,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		module.moved = false
 		module:UpdateToolbar()
 		o:Show()
+		o.panel:Open()
 		updateSizeText()
 		setGhost("placement", true)
 	end
@@ -513,6 +525,9 @@ EverlookDBChat:AddModuleToLoad(function()
 	local function hideOverlay()
 		if overlay and overlay:IsShown() then
 			overlay:Hide()
+		end
+		if overlay and overlay.panel:IsShown() then
+			overlay.panel:Close()
 		end
 		setGhost("placement", false)
 	end

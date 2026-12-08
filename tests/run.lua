@@ -520,26 +520,48 @@ step("Move the chat: Lock keeps, Cancel puts the chat and a free chat box back",
 	check(m:IsUnlocked(), "unlocked")
 	local o = EverlookDBChatPlacementOverlay
 	check(o and o:IsShown(), "overlay up")
-	check(o.bar.cancel and o.bar.lock, "Lock and Cancel are both on the toolbar")
+	-- the way out is the shared mode panel: Lock keeps, Escape cancels
+	local p = EverlookDBChatMovePanel
+	check(p and p:IsShown() and o.panel == p, "the mode panel is up")
+	eq(p.button:GetText(), "lock", "the panel's one button")
+	eq(p.hint:GetText(), "panel_hint", "the hint (Esc: cancel)")
+	check(not o.bar.lock and not o.bar.cancel and o.bar.preset and o.bar.snap, "the tools keep Bottom-left and Snap only")
+	check(not o:GetScript("OnKeyDown"), "the overlay takes no keys itself")
 	-- Bottom-left moves the chat; a dragged free chat box is written at once
 	m:BottomLeft()
 	check(rect.l ~= 30, "moved by the preset")
 	eb:SetFree(100, 200, 300)
-	o.bar.cancel:GetScript("OnClick")(o.bar.cancel, "LeftButton")
-	check(not m:IsUnlocked() and not o:IsShown(), "Cancel leaves the mode")
+	p:GetScript("OnKeyDown")(p, "W")
+	check(m:IsUnlocked() and p:IsShown(), "a movement key ended the mode")
+	p:GetScript("OnKeyDown")(p, "ESCAPE")
+	check(not m:IsUnlocked() and not o:IsShown() and not p:IsShown(), "Escape leaves the mode")
 	eq(rect.l .. "," .. rect.b .. "," .. rect.w .. "," .. rect.h, "30,40,420,160", "chat back where it was")
 	eq(eb.db.profile.editX .. "," .. eb.db.profile.editY .. "," .. eb.db.profile.editW, "5,6,7", "chat box back where it was")
 	check(not m.db.profile.managed and m.db.profile.rect == nil, "nothing saved")
 	-- unlock and cancel without touching anything: nothing changes
 	m:SetUnlocked(true)
 	m:CancelMove()
-	check(not m.db.profile.managed, "still Edit Mode's")
-	-- Escape (the overlay hiding) locks and keeps
+	check(not m.db.profile.managed and not p:IsShown(), "still Edit Mode's")
+	-- Lock on the panel keeps the new place
 	m:SetUnlocked(true)
 	m:BottomLeft()
 	local kept = rect.l
-	o:Hide()
-	check(not m:IsUnlocked() and m.db.profile.managed and m.db.profile.rect.l == kept, "Escape keeps the new place")
+	p.button:GetScript("OnClick")(p.button, "LeftButton")
+	check(not m:IsUnlocked() and not p:IsShown() and not o:IsShown(), "Lock leaves the mode")
+	check(m.db.profile.managed and m.db.profile.rect.l == kept and rect.l == kept, "Lock keeps the new place")
+	-- right-click on the chat keeps too
+	m:SetUnlocked(true)
+	o:GetScript("OnMouseUp")(o, "RightButton")
+	check(not m:IsUnlocked() and not p:IsShown() and m.db.profile.rect.l == kept, "right-click locks and keeps")
+	-- Escape after a lock: back to the place locked before, not to Edit Mode's
+	m:SetUnlocked(true)
+	rect.l = 500; m.moved = true
+	p:GetScript("OnKeyDown")(p, "ESCAPE")
+	check(rect.l == kept and m.db.profile.rect.l == kept and m.db.profile.managed, "Escape puts back the place locked before")
+	-- /echat lock (or the settings) while the panel is up closes it without a second callback
+	m:SetUnlocked(true)
+	m:SetUnlocked(false)
+	check(not p:IsShown() and not o:IsShown(), "locking from elsewhere closes the panel")
 end)
 
 print(string.format("\n%d passed, %d failed", passes, #failures))
