@@ -364,5 +364,46 @@ step("/echat move, unlock and lock drive placement mode", function()
 	m.enabled = true
 end)
 
+step("the page in the EverlookDB window: status, rows and clicks", function()
+	local page = LibStub("EverlookUI-1").homePages.EverlookDBChat
+	check(page, "registered")
+	local on, total = 0, 0
+	for _, m in pairs(modules) do total = total + 1; if m.db.profile.on then on = on + 1 end end
+	eq(page.status(), on .. " of " .. total .. " modules on", "status")
+	local labels = {}
+	for i, r in ipairs(page.rows) do labels[i] = r.label end
+	eq(table.concat(labels, "|"), "Move the chat|Copy chat|Modules on or off|All chat settings", "rows")
+	eq(page.primary, nil, "no gold button")
+	-- Move the chat flips placement mode
+	local m = modules.Placement
+	m.enabled = true
+	if m:IsUnlocked() then m:SetUnlocked(false) end
+	page.rows[1].onClick()
+	check(m:IsUnlocked() and page.rows[1].value() == "Unlocked", "move: unlocked")
+	page.rows[1].onClick()
+	check(not m:IsUnlocked() and page.rows[1].value() == nil, "move: locked again")
+	-- Copy chat copies the selected window
+	local n = #calls
+	page.rows[2].onClick()
+	eq(calls[n + 1], "copy ChatFrame3", "copy")
+	-- the settings window, on the module switches page
+	local selected
+	local acd = LibStub:NewLibrary("AceConfigDialog-3.0", 1) or LibStub("AceConfigDialog-3.0")
+	function acd:SelectGroup(app, ...) selected = app .. ":" .. table.concat({ ... }, "/") end
+	windowOpen = false
+	page.rows[3].onClick()
+	check(windowOpen, "module switches: window opened")
+	eq(selected, "EverlookDB Chat:modulecontrol", "module switches page")
+	page.rows[4].onClick()
+	check(windowOpen, "all settings: stays open")
+	windowOpen = false
+	page.settings()
+	check(windowOpen, "Settings opens the window")
+	windowOpen = false
+	page.open()
+	check(windowOpen, "Open opens the window")
+	windowOpen = false
+end)
+
 print(string.format("\n%d passed, %d failed", passes, #failures))
 return #failures

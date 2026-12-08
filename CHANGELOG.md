@@ -1,5 +1,9 @@
 # EverlookDB Chat
 
+## Unreleased
+
+- Has its own page in the EverlookDB window (/edb): how many modules are on, and Move the chat, Copy chat, the module switches and all chat settings in one click.
+
 ## v0.3.4 (2026-12-06)
 
 - Fixed: an open window could sometimes stop movement and key bindings from working.
