@@ -275,6 +275,7 @@ end
 if UI.RegisterHomePage then
 	UI.RegisterHomePage({
 		addon = "EverlookDBChat",
+		banner = "Interface\\AddOns\\EverlookDBChat\\Media\\ChatBanner", -- a tavern at night, behind the page's header
 		status = function()
 			local on, total = private.ModuleCounts()
 			if total == 0 then return nil end

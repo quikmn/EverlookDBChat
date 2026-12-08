@@ -1,5 +1,8 @@
 # EverlookDB Chat
 
+## Unreleased
+- The Chat page in the EverlookDB window (/edb) has a picture at the top: a tavern at night, friends talking by the window.
+
 ## v0.4.0 (2026-12-08)
 
 - Has its own page in the EverlookDB window (/edb): how many modules are on, and Move the chat, Copy chat, the module switches and all chat settings in one click.
