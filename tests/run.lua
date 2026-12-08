@@ -405,5 +405,142 @@ step("the page in the EverlookDB window: status, rows and clicks", function()
 	windowOpen = false
 end)
 
+------------------------------------------------------------------------
+-- No way to get stuck: placement mode can be cancelled, the search box gives the scroll position back
+------------------------------------------------------------------------
+step("placement: Cancel leaves the mode and saves nothing", function()
+	local db = { managed = true, rect = { l = 10, b = 20, w = 400, h = 150 } }
+	local moved, shown, restored
+	local st = P.NewState(db, {
+		show = function() shown = true end,
+		hide = function() shown = false end,
+		read = function() return moved end,
+		snapshot = function() return { tag = "before" } end,
+		restore = function(kept) restored = kept end,
+	})
+	check(not st:Cancel(), "cancel while locked does nothing")
+	st:Unlock()
+	moved = { l = 300, b = 300, w = 500, h = 200 }
+	db.rect.l = 999 -- even a write to the saved rectangle is undone
+	check(st:Cancel(), "cancelled")
+	check(st:IsLocked() and shown == false, "locked, overlay gone")
+	rectEq(db.rect, 10, 20, 400, 150, "the saved placement is what it was")
+	check(db.managed == true, "still placed here")
+	eq(restored and restored.tag, "before", "the hooks put the chat back")
+	-- Edit Mode had the chat: cancelling does not take it over
+	local db2 = {}
+	local st2 = P.NewState(db2, { read = function() return { l = 1, b = 2, w = 300, h = 100 } end })
+	st2:Unlock()
+	st2:Cancel()
+	check(not db2.managed and db2.rect == nil, "Edit Mode still has it")
+	-- and Lock after a cancel keeps working as before
+	st2:Unlock()
+	st2:Lock()
+	check(db2.managed, "lock still saves")
+end)
+
+-- A real module file, with a stand-in for the addon object it registers with.
+local function loadModule(path, extra)
+	local made
+	local addon = {
+		Frames = {}, HookedFrames = {}, Events = {}, CLR = { Colorize = function(_, _, t) return t end },
+		Placement = private.Placement,
+		ChatUI = { IsMouseOverChat = function() return false end },
+		RegisterChatEvent = function() end, UnregisterAllChatEvents = function() end,
+		Addon = { GetModule = function() return extra and extra.editbox or nil end },
+		app = { Print = function() end },
+	}
+	function addon:AddModuleToLoad(fn) self.loader = fn end
+	function addon:NewModule(name)
+		made = { name = name, moduleName = name, enabled = true, db = {},
+			PL = setmetatable({}, { __index = function(_, k) return k end }) }
+		function made:IsEnabled() return self.enabled end
+		function made:IsHooked() return true end
+		function made:SecureHook() end
+		function made:SecureHookScript() end
+		function made:UnhookAll() end
+		return made
+	end
+	function addon:SetModuleDefaults(_, d) made.db.profile = d.profile end
+	function addon:SetModuleOptions() end
+	function addon:SetModuleInit(_, fn) made.init = fn end
+	EverlookDBChat = addon -- stays: the module's functions look it up when they run
+	load(path)
+	addon.loader()
+	if made.init then made.init(made) end
+	return made
+end
+
+step("search box: Escape puts the chat back where it was scrolled to", function()
+	SlashCmdList = SlashCmdList or {}
+	local m = loadModule("modules/Search.lua")
+	local cf = CreateFrame("Frame", "ChatFrame77")
+	local at = 12
+	function cf:GetScrollOffset() return at end
+	function cf:SetScrollOffset(n) at = n end
+	function cf:ScrollToBottom() at = 0 end
+	function cf:GetNumMessages() return 0 end
+	m.searchBoxes.ChatFrame77 = m:CreateSearchBox(cf)
+	local box = m.searchBoxes.ChatFrame77
+	m:OpenSearch(cf)
+	check(box:IsShown(), "open")
+	at = 40 -- jumping between matches scrolls the chat
+	m:OpenSearch(cf) -- Ctrl+F again while open: the place to go back to stays
+	box:GetScript("OnEscapePressed")(box)
+	check(not box:IsShown(), "Escape closes it")
+	eq(at, 12, "back where it was")
+	at = 0
+	m:OpenSearch(cf)
+	at = 25
+	box:GetScript("OnEscapePressed")(box)
+	eq(at, 0, "was at the bottom: back at the bottom")
+end)
+
+step("Move the chat: Lock keeps, Cancel puts the chat and a free chat box back", function()
+	local eb = { db = { profile = { editX = 5, editY = 6, editW = 7 } }, attached = 0 }
+	function eb:IsEnabled() return true end
+	function eb:GetConfig() return { mode = "FREE", height = 22, tabHeight = 24 } end
+	function eb:SetAttach() self.attached = self.attached + 1 end
+	function eb:SetFree(l, top, w) local p = self.db.profile; p.editX, p.editY, p.editW = l, top, w end
+	local cf = ChatFrame1
+	local rect = { l = 30, b = 40, w = 420, h = 160 }
+	function cf:GetLeft() return rect.l end
+	function cf:GetBottom() return rect.b end
+	function cf:GetWidth() return rect.w end
+	function cf:GetHeight() return rect.h end
+	function cf:GetEffectiveScale() return 1 end
+	function cf:ClearAllPoints() end
+	function cf:SetPoint(_, _, _, l, b) rect.l, rect.b = l, b end
+	function cf:SetSize(w, h) rect.w, rect.h = w, h end
+	function UIParent:GetEffectiveScale() return 1 end
+	function UIParent:GetWidth() return 1920 end
+	function UIParent:GetHeight() return 1080 end
+	local m = loadModule("modules/Placement.lua", { editbox = eb })
+	m:SetUnlocked(true)
+	check(m:IsUnlocked(), "unlocked")
+	local o = EverlookDBChatPlacementOverlay
+	check(o and o:IsShown(), "overlay up")
+	check(o.bar.cancel and o.bar.lock, "Lock and Cancel are both on the toolbar")
+	-- Bottom-left moves the chat; a dragged free chat box is written at once
+	m:BottomLeft()
+	check(rect.l ~= 30, "moved by the preset")
+	eb:SetFree(100, 200, 300)
+	o.bar.cancel:GetScript("OnClick")(o.bar.cancel, "LeftButton")
+	check(not m:IsUnlocked() and not o:IsShown(), "Cancel leaves the mode")
+	eq(rect.l .. "," .. rect.b .. "," .. rect.w .. "," .. rect.h, "30,40,420,160", "chat back where it was")
+	eq(eb.db.profile.editX .. "," .. eb.db.profile.editY .. "," .. eb.db.profile.editW, "5,6,7", "chat box back where it was")
+	check(not m.db.profile.managed and m.db.profile.rect == nil, "nothing saved")
+	-- unlock and cancel without touching anything: nothing changes
+	m:SetUnlocked(true)
+	m:CancelMove()
+	check(not m.db.profile.managed, "still Edit Mode's")
+	-- Escape (the overlay hiding) locks and keeps
+	m:SetUnlocked(true)
+	m:BottomLeft()
+	local kept = rect.l
+	o:Hide()
+	check(not m:IsUnlocked() and m.db.profile.managed and m.db.profile.rect.l == kept, "Escape keeps the new place")
+end)
+
 print(string.format("\n%d passed, %d failed", passes, #failures))
 return #failures

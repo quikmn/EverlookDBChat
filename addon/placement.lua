@@ -162,13 +162,33 @@ function State:IsLocked() return not self.unlocked end
 function State:Unlock()
 	if self.unlocked then return false end
 	self.unlocked = true
+	-- what Cancel puts back: the saved placement, and whatever the hooks want kept (where the chat is on screen)
+	local r = self.db.rect
+	self.before = {
+		managed = self.db.managed,
+		rect = r and { l = r.l, b = r.b, w = r.w, h = r.h } or nil,
+		kept = self.hooks.snapshot and self.hooks.snapshot() or nil,
+	}
 	if self.hooks.show then self.hooks.show() end
+	return true
+end
+
+-- Leave placement mode and put everything back the way it was when it started: nothing is saved.
+function State:Cancel()
+	if not self.unlocked then return false end
+	self.unlocked = false
+	local was = self.before or {}
+	self.before = nil
+	self.db.managed, self.db.rect = was.managed, was.rect
+	if self.hooks.restore then self.hooks.restore(was.kept) end
+	if self.hooks.hide then self.hooks.hide() end
 	return true
 end
 
 function State:Lock()
 	if not self.unlocked then return false end
 	self.unlocked = false
+	self.before = nil
 	local r = self.hooks.read and self.hooks.read()
 	if r then self:Save(r) end
 	if self.hooks.hide then self.hooks.hide() end

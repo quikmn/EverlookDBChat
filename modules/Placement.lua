@@ -106,6 +106,8 @@ EverlookDBChat:AddModuleToLoad(function()
 				disabled = function()
 					return not module.db.profile.managed
 				end,
+				confirm = true,
+				confirmText = PL["release_confirm"],
 				func = function()
 					module:Release()
 				end,
@@ -447,7 +449,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		-- Toolbar above the chat: Bottom-left, Snap, and Lock (the one primary button).
 		local bar = CreateFrame("Frame", nil, o)
 		bar.eluiTheme = T
-		bar:SetSize(300, 34)
+		bar:SetSize(372, 34)
 		bar:SetClampedToScreen(true)
 		bar:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, P.TAB_HEIGHT + 6)
 		bar.bg = U.Solid(bar, "BACKGROUND", T.bg[1], T.bg[2], T.bg[3], T.bg[4])
@@ -470,6 +472,11 @@ EverlookDBChat:AddModuleToLoad(function()
 			module:SetUnlocked(false)
 		end, 88, "accent")
 		bar.lock:SetPoint("LEFT", bar.snap, "RIGHT", 4, 0)
+		-- Cancel: out of placement mode with the chat (and a free chat box) back where they were
+		bar.cancel = UI.Button(bar, PL["cancel"], function()
+			module:CancelMove()
+		end, 68)
+		bar.cancel:SetPoint("LEFT", bar.lock, "RIGHT", 4, 0)
 		o.bar = bar
 
 		o:Hide()
@@ -522,6 +529,28 @@ EverlookDBChat:AddModuleToLoad(function()
 				return readChat()
 			end
 		end,
+		-- for Cancel: where the chat is on screen now, and the free chat box's place
+		snapshot = function()
+			local m = editbox()
+			local p = m and m.db and m.db.profile
+			return { chat = readChat(), free = p and { p.editX, p.editY, p.editW } or nil }
+		end,
+		restore = function(kept)
+			if not kept then
+				return
+			end
+			local m = editbox()
+			local p = m and m.db and m.db.profile
+			if p and kept.free then
+				p.editX, p.editY, p.editW = kept.free[1], kept.free[2], kept.free[3]
+			end
+			if module.moved and kept.chat then
+				module:Apply(kept.chat)
+			elseif m then
+				m:SetAttach()
+			end
+			module.moved = false
+		end,
 	})
 
 	local function bindState()
@@ -553,6 +582,12 @@ EverlookDBChat:AddModuleToLoad(function()
 				end
 			end
 		end
+	end
+
+	-- Out of placement mode without keeping anything that was dragged, resized or preset in it.
+	function module:CancelMove()
+		bindState()
+		return self.state:Cancel()
 	end
 
 	function module:BottomLeft()
