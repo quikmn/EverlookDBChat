@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.4.2 (2026-12-08)
 - Opening Chat's page in /edb no longer unlocks the chat or opens Copy chat by itself. Move the chat and Copy chat sit top right and only run when you click them.
 
 ## v0.4.1 (2026-12-08)
