@@ -85,11 +85,14 @@ app:Command("clear", "clear [all]", "clear this chat window, or every window", f
 	end
 end, { "cls" })
 
-app:Command("copy", "copy", "copy this chat window's text", function()
+-- this chat window's text in the copy window
+function private.CopyChat()
 	local m = needModule("CopyChat", "copychat")
 	local f = SELECTED_CHAT_FRAME or DEFAULT_CHAT_FRAME
 	if m and f then m:DoCopyChat(f) end
-end)
+end
+
+app:Command("copy", "copy", "copy this chat window's text", function() private.CopyChat() end)
 
 app:Command("focus", "focus", "focus on: hide General, Trade and the other numbered channels (Calm)", function()
 	local m = needModule("Calm", "calm")
@@ -234,14 +237,72 @@ app:Movable({
 ------------------------------------------------------------------------
 app:Reset(nil, "every " .. NAME .. " setting in this profile", function() private.db:ResetProfile() end)
 
-app:StatusLines(function()
+-- modules on, modules in all
+function private.ModuleCounts()
 	local on, total = 0, 0
+	if not private.Addon then return 0, 0 end
 	for _, m in private.Addon:IterateModules() do
 		total = total + 1
 		if m.db and m.db.profile.on then on = on + 1 end
 	end
+	return on, total
+end
+
+app:StatusLines(function()
+	local on, total = private.ModuleCounts()
 	return { on .. " of " .. total .. " modules on (/echat get lists them).",
 		"Also: /find, /clear, /copychat, /chatfocus, /alias, /tt." }
 end)
 
 app:RegisterSlash("EDBCHAT")
+
+------------------------------------------------------------------------
+-- The page in the EverlookDB window (/edb): how many modules are on, and one click to move the chat, copy it, the
+-- module switches and every setting (the AceConfig window).
+------------------------------------------------------------------------
+-- The settings window, on one of its pages (group keys, e.g. "modulecontrol"), or where it was.
+function private.OpenSettingsPage(...)
+	app:Open()
+	local acd = LibStub("AceConfigDialog-3.0", true)
+	if acd and select("#", ...) > 0 then pcall(acd.SelectGroup, acd, NAME, ...) end
+end
+
+function private.ToggleMoveChat()
+	local m = needModule("Placement", "placement")
+	if m then m:SetUnlocked(not m:IsUnlocked()) end
+end
+
+if UI.RegisterHomePage then
+	UI.RegisterHomePage({
+		addon = "EverlookDBChat",
+		status = function()
+			local on, total = private.ModuleCounts()
+			if total == 0 then return nil end
+			return on .. " of " .. total .. " modules on"
+		end,
+		rows = {
+			{ label = "Move the chat", icon = "cursor",
+				value = function()
+					local m = getModule("Placement")
+					return m and m:IsEnabled() and m:IsUnlocked() and "Unlocked" or nil
+				end,
+				desc = "Drag the chat where you want it and see where the chat box goes. Click again to lock it.",
+				onClick = function() private.ToggleMoveChat() end },
+			{ label = "Copy chat", icon = "text",
+				desc = "This chat window's text in a box you can copy from.",
+				onClick = function() private.CopyChat() end },
+			{ label = "Modules on or off", icon = "list",
+				value = function()
+					local on, total = private.ModuleCounts()
+					return total > 0 and (on .. " / " .. total) or nil
+				end,
+				desc = "Every chat improvement as a switch.",
+				onClick = function() private.OpenSettingsPage("modulecontrol") end },
+			{ label = "All chat settings", icon = "gear",
+				desc = "The settings window with every option.",
+				onClick = function() private.OpenSettingsPage() end },
+		},
+		open = function() private.OpenSettingsPage() end,
+		settings = function() private.OpenSettingsPage() end,
+	})
+end
