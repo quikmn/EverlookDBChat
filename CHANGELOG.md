@@ -1,5 +1,8 @@
 # EverlookDB Chat
 
+## Unreleased
+- Opening Chat's page in /edb no longer unlocks the chat or opens Copy chat by itself. Move the chat and Copy chat sit top right and only run when you click them.
+
 ## v0.4.1 (2026-12-08)
 - The Chat page in the EverlookDB window (/edb) has a picture at the top: a tavern at night, friends talking by the window.
 
