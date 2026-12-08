@@ -343,10 +343,6 @@ EverlookDBChat:AddModuleToLoad(function()
 	function module:CreateCopyFrame()
 		EverlookDBChatCCFrame = CreateFrame("Frame", "EverlookDBChatCCFrame", UIParent, "DialogBoxFrame,BackdropTemplate")
 		EverlookDBChatCCFrame:SetSize(500, 400)
-		EverlookDBChatCCFrame:SetMovable(true)
-		EverlookDBChatCCFrame:EnableMouse(true)
-		EverlookDBChatCCFrame:SetClampedToScreen(true)
-		EverlookDBChatCCFrame:RegisterForDrag("LeftButton")
 		EverlookDBChatCCFrame:SetBackdrop({
 			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
 			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -354,12 +350,8 @@ EverlookDBChat:AddModuleToLoad(function()
 			edgeSize = 16,
 			insets = { left = 5, right = 5, top = 5, bottom = 5 },
 		})
-		EverlookDBChatCCFrame:SetScript("OnDragStart", function(frame)
-			frame:StartMoving()
-		end)
-		EverlookDBChatCCFrame:SetScript("OnDragStop", function(frame)
-			frame:StopMovingOrSizing()
-		end)
+		-- moving: the family's own mover (EverlookUI 30), never the game's
+		LibStub("EverlookUI-1").Movable(EverlookDBChatCCFrame, { name = "Chat: copy window" })
 
 		EverlookDBChatCCText = EverlookDBChatCCFrame:CreateFontString("EverlookDBChatCCText", "ARTWORK", "GameFontHighlight")
 		EverlookDBChatCCText:SetPoint("TOPLEFT", EverlookDBChatCCFrame, "TOPLEFT", 5, -5)
