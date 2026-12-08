@@ -5,3 +5,4 @@ ignore:
   - .github
   - .luacheckrc
   - .editorconfig
+  - Media/tavern_art.py
