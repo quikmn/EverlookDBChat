@@ -201,19 +201,32 @@ EverlookDBChat:AddModuleToLoad(function()
 			return
 		end
 		release(f)
+		-- where the chat was scrolled to: Escape goes back there
+		if not f:IsShown() then
+			local at = chatFrame.GetScrollOffset and chatFrame:GetScrollOffset()
+			f.scrollBefore = type(at) == "number" and not issecretvalue(at) and at or nil
+		end
 		f:Show()
 		f:SetFocus()
 		f:HighlightText()
 		f.matches = nil
 	end
 
+	-- Escape: the search goes away and the chat is back where it was scrolled to before searching.
 	function module:CloseSearch(f)
+		local back = f.scrollBefore
+		f.scrollBefore = nil
 		f:SetText("")
 		f.count:SetText("")
 		f.matches = nil
 		f:ClearFocus()
 		f:Hide()
-		f:GetParent():ScrollToBottom()
+		local chatFrame = f:GetParent()
+		if back and back > 0 and chatFrame.SetScrollOffset then
+			chatFrame:SetScrollOffset(back)
+		else
+			chatFrame:ScrollToBottom()
+		end
 	end
 
 	--[[------------------------------------------------
