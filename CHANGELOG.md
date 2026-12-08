@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.4.3 (2026-12-08)
 - Move the chat has a Cancel button: it leaves the chat (and a free chat box) exactly where they were. Lock, Esc and right-click still keep the new place.
 - Esc in the chat search (Ctrl+F) takes you back to where the chat was scrolled before you searched.
 - "Give the chat back to Edit Mode" asks before it forgets your placement.
