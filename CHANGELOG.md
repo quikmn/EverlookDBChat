@@ -1,5 +1,8 @@
 # EverlookDB Chat
 
+## Unreleased
+- Speech bubbles in dungeons: when someone yells, the bubble's text can be hidden from addons there. Chat now leaves that text alone instead of running into errors, and one odd bubble no longer stops the others from being styled.
+
 ## v0.4.5 (2026-12-08)
 - The copy chat window no longer jumps when you drag it: it follows your mouse and stays where you put it.
 
