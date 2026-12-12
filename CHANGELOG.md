@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.4.6 (2026-12-13)
 - Speech bubbles in dungeons: when someone yells, the bubble's text can be hidden from addons there. Chat now leaves that text alone instead of running into errors, and one odd bubble no longer stops the others from being styled.
 
 ## v0.4.5 (2026-12-08)
