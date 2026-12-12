@@ -176,6 +176,12 @@ EverlookDBChat:AddModuleToLoad(function()
 		end
 
 		local text = fontstring:GetText() or ""
+		-- in instances the game can hand the bubble's text over as a secret value: it can't be read or compared,
+		-- so leave the words as they are (the look above still applies)
+		if issecretvalue and issecretvalue(text) then
+			fontstring.lastText = nil
+			return
+		end
 
 		if self.icons then
 			if not fontstring.lastText or text ~= fontstring.lastText then
@@ -213,14 +219,18 @@ EverlookDBChat:AddModuleToLoad(function()
 
 	function module:IterateChatBubbles(funcToCall)
 		for _, chatBubbleObj in pairs(C_ChatBubbles.GetAllChatBubbles(false)) do
-			local chatBubble = chatBubbleObj:GetChildren()
-			if chatBubble and chatBubble.String and chatBubble.String:GetObjectType() == "FontString" then
-				if type(funcToCall) == "function" then
-					funcToCall(chatBubble, chatBubble.String)
-				else
-					self[funcToCall](self, chatBubble, chatBubble.String)
+			-- one odd bubble (forbidden, secret, half built) never stops the rest or spams errors
+			pcall(function()
+				if chatBubbleObj.IsForbidden and chatBubbleObj:IsForbidden() then return end
+				local chatBubble = chatBubbleObj:GetChildren()
+				if chatBubble and chatBubble.String and chatBubble.String:GetObjectType() == "FontString" then
+					if type(funcToCall) == "function" then
+						funcToCall(chatBubble, chatBubble.String)
+					else
+						self[funcToCall](self, chatBubble, chatBubble.String)
+					end
 				end
-			end
+			end)
 		end
 	end
 end)
