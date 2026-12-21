@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.5.0 (2026-12-22)
 
 - Search button: a magnifier at the top right of each chat window, seen while the mouse is over it. A click opens the chat search (the same as Ctrl+F).
 - Scroll bar: a thin bar on the right of each chat window, without arrows. Drag it to move through the whole chat history at once, or click it to jump there. It can be turned off under Buttons.
