@@ -31,6 +31,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		profile = {
 			on = true,
 			scrollReminder = true,
+			scrollBar = true,
 			showButtons = false,
 			showBnet = true,
 			showMenu = true,
@@ -50,6 +51,12 @@ EverlookDBChat:AddModuleToLoad(function()
 				desc = PL["Toggle showing chat arrows for each chat window."],
 				type = "toggle",
 				order = 100
+			},
+			scrollBar = {
+				name = PL["scrollBar_name"],
+				desc = PL["scrollBar_desc"],
+				type = "toggle",
+				order = 105
 			},
 			scrollReminder = {
 				name = PL["scrollReminder_name"],
@@ -135,10 +142,137 @@ EverlookDBChat:AddModuleToLoad(function()
 			end)
 		end
 		self.chromeEvents:RegisterEvent("UPDATE_CHAT_WINDOWS")
+		self:UpdateScrollBars()
 	end
 
 	function module:EverlookDBChat_FramesUpdated()
 		self:ReapplyChrome()
+		self:UpdateScrollBars()
+	end
+
+	-- A thin scroll bar of our own on the right edge of each chat window, without arrows: drag its thumb to go
+	-- anywhere in the window's history at once, or click the track to jump there. The mouse wheel works on it too.
+	-- Faint until the mouse is over the window. The chat's own scroll offset is the truth: 0 is the newest line.
+	local function scrollInfo(frame)
+		local max = frame.GetMaxScrollRange and frame:GetMaxScrollRange()
+		local off = frame.GetScrollOffset and frame:GetScrollOffset()
+		if type(max) ~= "number" or type(off) ~= "number" or (issecretvalue and (issecretvalue(max) or issecretvalue(off))) then
+			return nil
+		end
+		return max, off
+	end
+	function module:CreateScrollBar(frame)
+		local bar = CreateFrame("Slider", frame:GetName() .. "EverlookScrollBar", frame)
+		bar:SetOrientation("VERTICAL")
+		bar:SetWidth(8)
+		bar:SetPoint("TOPLEFT", frame, "TOPRIGHT", 2, -22)
+		bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 2, 2)
+		bar:SetFrameStrata("HIGH")
+		if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+		bar:SetValueStep(1)
+		-- held: the mouse is down on the bar (this client has no IsDraggingThumb)
+		bar:SetScript("OnMouseDown", function(self) self.held = true end)
+		bar:SetScript("OnMouseUp", function(self) self.held = nil end)
+		local track = bar:CreateTexture(nil, "BACKGROUND")
+		track:SetColorTexture(0.07, 0.09, 0.12, 0.6)
+		track:SetAllPoints()
+		local thumb = bar:CreateTexture(nil, "ARTWORK")
+		thumb:SetColorTexture(0.55, 0.62, 0.72, 1)
+		thumb:SetSize(8, 32)
+		bar:SetThumbTexture(thumb)
+		bar.thumb = thumb
+		bar:SetMinMaxValues(0, 0)
+		bar:SetValue(0)
+		bar:SetScript("OnValueChanged", function(self, value, userInput)
+			if userInput == false or self.syncing then
+				return
+			end
+			local max = scrollInfo(frame)
+			if not max then
+				return
+			end
+			frame:SetScrollOffset(math.max(0, max - math.floor(value + 0.5)))
+		end)
+		bar:EnableMouseWheel(true)
+		bar:SetScript("OnMouseWheel", function(_, delta)
+			if delta > 0 then
+				frame:ScrollUp()
+			else
+				frame:ScrollDown()
+			end
+		end)
+		local wait = 0
+		bar:SetScript("OnUpdate", function(self, elapsed)
+			wait = wait - elapsed
+			if wait > 0 then
+				return
+			end
+			wait = 0.1
+			local max, off = scrollInfo(frame)
+			if not max or max <= 0 then
+				self:SetAlpha(0)
+				self.bottom:Hide()
+				return
+			end
+			if self.held and not IsMouseButtonDown("LeftButton") then self.held = nil end
+			local over = frame:IsMouseOver() or self:IsMouseOver() or self.bottom:IsMouseOver() or self.held
+			self:SetAlpha(over and 1 or 0.35)
+			-- scrolled up: the jump-to-newest button shows, always (so the newest lines are one click away)
+			self.bottom:SetShown(off > 0)
+			if self.held then
+				return
+			end
+			-- a longer history: a shorter thumb, never under 16 px
+			local h = self:GetHeight() or 100
+			local lines = frame.GetNumVisibleLines and frame:GetNumVisibleLines() or 10
+			if type(lines) ~= "number" or (issecretvalue and issecretvalue(lines)) then lines = 10 end
+			thumb:SetHeight(math.max(16, math.min(h, h * lines / (max + lines))))
+			self.syncing = true
+			self:SetMinMaxValues(0, max)
+			self:SetValue(max - off)
+			self.syncing = nil
+		end)
+		-- under the bar: back to the newest line, shown while the chat is scrolled up
+		local bottom = CreateFrame("Button", frame:GetName() .. "EverlookBottomButton", frame)
+		bottom:SetSize(18, 18)
+		bottom:SetFrameStrata("HIGH")
+		bottom:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 5, -2)
+		local bg = bottom:CreateTexture(nil, "BACKGROUND")
+		bg:SetColorTexture(0.30, 0.62, 1.00, 0.9)
+		bg:SetAllPoints()
+		local arrow = bottom:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		arrow:SetPoint("CENTER", 0, 0)
+		arrow:SetText("v")
+		bottom:SetScript("OnClick", function()
+			frame:ScrollToBottom()
+			bottom:Hide()
+		end)
+		bottom:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+			GameTooltip:SetText(PL["bottom_tip"])
+			GameTooltip:Show()
+		end)
+		bottom:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		bottom:Hide()
+		bottom.everlookHidden = false
+		bar.bottom = bottom
+		bar:HookScript("OnHide", function() bottom:Hide() end)
+		bar.everlookHidden = false
+		return bar
+	end
+
+	function module:UpdateScrollBars()
+		self.scrollBars = self.scrollBars or {}
+		local on = self:IsEnabled() and self.db.profile.scrollBar
+		for _, name in ipairs(CHAT_FRAMES or {}) do
+			local frame = _G[name]
+			if on and frame and frame.SetScrollOffset and not self.scrollBars[name] then
+				self.scrollBars[name] = self:CreateScrollBar(frame)
+			end
+		end
+		for _, bar in pairs(self.scrollBars) do
+			bar:SetShown(on and true or false)
+		end
 	end
 
 	-- Hide the modern scroll bar and its buttons on every chat window, also ones
@@ -172,6 +306,8 @@ EverlookDBChat:AddModuleToLoad(function()
 
 		self:UpdateReminder()
 
+		self:UpdateScrollBars()
+
 		self:AdjustButtonFrames()
 		self:MarkButtonFramesDirty()
 	end
@@ -186,6 +322,9 @@ EverlookDBChat:AddModuleToLoad(function()
 
 	function module:OnModuleDisable()
 		self:DisableBottomButton()
+		for _, bar in pairs(self.scrollBars or {}) do
+			bar:Hide()
+		end
 		self:ShowButtons()
 
 		EverlookDBChat.UnregisterAllChatEvents(self)

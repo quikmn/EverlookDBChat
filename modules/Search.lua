@@ -2,7 +2,8 @@
 -- Search: a search box on each chat window, and /find.
 --
 -- EverlookDB Chat changes (GPL-3.0): Ctrl+F opens the box (while typing in the
--- chat, or with the mouse over a chat window); typing jumps to the newest match;
+-- chat, or with the mouse over a chat window), and so does the magnifier at a chat
+-- window's top right corner (shown while the mouse is over the window); typing jumps to the newest match;
 -- Enter, Shift+Enter and the arrow keys step through matches; Esc closes it.
 -- Lines whose text is hidden from addons (secret values) are skipped.
 --
@@ -31,6 +32,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		profile = {
 			on = true,
 			ctrlf = true,
+			button = true,
 		}
 	})
 
@@ -49,6 +51,16 @@ EverlookDBChat:AddModuleToLoad(function()
 				desc = PL["ctrlf_desc"],
 				type = "toggle",
 				order = 15,
+			},
+			button = {
+				name = PL["button_name"],
+				desc = PL["button_desc"],
+				type = "toggle",
+				order = 16,
+				set = function(_, v)
+					module.db.profile.button = v
+					module:UpdateButtons()
+				end,
 			},
 		}
 	})
@@ -118,14 +130,72 @@ EverlookDBChat:AddModuleToLoad(function()
 		return f
 	end
 
+	-- A magnifier at the chat window's top right corner, shown while the mouse is over the window: a click opens
+	-- the search box (the same as Ctrl+F). It hides while the box is open.
+	function module:CreateSearchButton(chatFrame)
+		local name = chatFrame:GetName()
+		local b = CreateFrame("Button", name .. "EverlookSearchButton", chatFrame)
+		b:SetSize(18, 18)
+		b:SetFrameStrata("HIGH")
+		b:SetPoint("TOPRIGHT", chatFrame, "TOPRIGHT", -2, -2)
+		local icon = b:CreateTexture(nil, "ARTWORK")
+		icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+		icon:SetAllPoints()
+		icon:SetVertexColor(0.85, 0.88, 0.92)
+		b.icon = icon
+		b:SetAlpha(0)
+		b:SetScript("OnClick", function()
+			module:OpenSearch(chatFrame)
+		end)
+		b:SetScript("OnEnter", function(self)
+			self.icon:SetVertexColor(1, 1, 1)
+			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+			GameTooltip:SetText(PL["button_name"])
+			GameTooltip:AddLine(PL["button_tip"], 0.8, 0.8, 0.8, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function(self)
+			self.icon:SetVertexColor(0.85, 0.88, 0.92)
+			GameTooltip:Hide()
+		end)
+		-- seen while the mouse is over the chat window (checked a few times a second, only while shown)
+		local wait = 0
+		b:SetScript("OnUpdate", function(self, elapsed)
+			wait = wait - elapsed
+			if wait > 0 then
+				return
+			end
+			wait = 0.15
+			local box = module.searchBoxes[name]
+			local over = chatFrame:IsMouseOver() or self:IsMouseOver()
+			self:SetAlpha((over and not (box and box:IsShown())) and 1 or 0)
+		end)
+		release(b)
+		return b
+	end
+
+	function module:UpdateButtons()
+		local on = self:IsEnabled() and self.db.profile.button
+		for name, frame in pairs(EverlookDBChat.HookedFrames) do
+			if on and not self.searchButtons[name] then
+				self.searchButtons[name] = self:CreateSearchButton(frame)
+			end
+		end
+		for _, b in pairs(self.searchButtons) do
+			b:SetShown(on and true or false)
+		end
+	end
+
 	EverlookDBChat:SetModuleInit(module, function(self)
 		self.searchBoxes = {}
+		self.searchButtons = {}
 	end)
 
 	function module:EverlookDBChat_FramesUpdated(_, name, chatFrame)
 		if not self.searchBoxes[name] then
 			self.searchBoxes[name] = self:CreateSearchBox(chatFrame)
 		end
+		self:UpdateButtons()
 	end
 
 	--[[------------------------------------------------
@@ -325,12 +395,15 @@ EverlookDBChat:AddModuleToLoad(function()
 				self.searchBoxes[name] = self:CreateSearchBox(frame)
 			end
 		end
-
+		self:UpdateButtons()
 	end
 
 	function module:OnModuleDisable()
 		for _, f in pairs(self.searchBoxes) do
 			f:Hide()
+		end
+		for _, b in pairs(self.searchButtons) do
+			b:Hide()
 		end
 		if self.keyCatcher then
 			self.keyCatcher:Hide()

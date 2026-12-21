@@ -1,5 +1,11 @@
 # EverlookDB Chat
 
+## Unreleased
+
+- Search button: a magnifier at the top right of each chat window, seen while the mouse is over it. A click opens the chat search (the same as Ctrl+F).
+- Scroll bar: a thin bar on the right of each chat window, without arrows. Drag it to move through the whole chat history at once, or click it to jump there. It can be turned off under Buttons.
+- Jump to newest: while the chat is scrolled up, a blue button under the scroll bar takes it back to the newest message in one click.
+
 ## v0.4.6 (2026-12-13)
 - Speech bubbles in dungeons: when someone yells, the bubble's text can be hidden from addons there. Chat now leaves that text alone instead of running into errors, and one odd bubble no longer stops the others from being styled.
 
