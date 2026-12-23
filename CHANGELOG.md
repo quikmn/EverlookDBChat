@@ -1,6 +1,6 @@
 # EverlookDB Chat
 
-## Unreleased
+## v0.5.1 (2026-12-23)
 
 - Edit Mode: a chat placed with Move the chat no longer passes the addon on to Edit Mode, which led to errors on the party and target frames while Edit Mode was open.
 - Commands typed in chat: opening and closing the chat box no longer marks it as changed by an addon, which could get /target or the Cancel button of /logout blocked. Not for players with the gamepad interface on; there it stays as it was.
