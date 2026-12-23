@@ -158,8 +158,11 @@ EverlookDBChat:AddModuleToLoad(function()
 
 	function module:Stickum(channel, stickied)
 		local cti = ChatTypeInfo[channel:upper()]
-		if cti then
-			cti.sticky = stickied and 1 or 0
+		local sticky = stickied and 1 or 0
+		-- Blizzard reads this after each message sent. A value written here taints the chat box, so one that is
+		-- already right is left alone (most are: only yell, emote and raid warning are not sticky by default).
+		if cti and cti.sticky ~= sticky then
+			cti.sticky = sticky
 		end
 	end
 

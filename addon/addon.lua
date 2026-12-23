@@ -384,15 +384,32 @@ function addon:FloatingChatFrame_Update(id)
 	end
 end
 
-function addon:PostEnable()
-	EverlookDBChat.AddPrintMethods()
-
-	-- TEMP: Gamepad hacks
+-- TEMP: Gamepad hacks, only while the gamepad interface is in use.
+-- Blizzard calls these methods each time the chat box opens or closes, so a replaced one taints the chat box, and
+-- commands typed in it (/target, /editmode, /logout) are then blocked or break Blizzard's frames. With mouse and
+-- keyboard Blizzard's own versions do nothing.
+local gamepadReplaced = false
+function addon:ReplaceGamepadMethods()
+	if gamepadReplaced or not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()) then
+		return
+	end
+	gamepadReplaced = true
 	for _, v in pairs(EverlookDBChat.HookedFrames) do
 		v.SetGamepadFocus = function() end
 		v.ClearGamepadFocus = function() end
 		v.HasGamepadFocus = function() return false end
 		v.IsGamepadMenuOpen = function() return false end
+	end
+end
+
+function addon:PostEnable()
+	EverlookDBChat.AddPrintMethods()
+
+	self:ReplaceGamepadMethods()
+	if InputUtil and InputUtil.IsGamepadUIEnabled then -- a client without it does not know the event either
+		self:RegisterEvent("INPUT_DEVICE_INTERFACE_TRANSITION", "ReplaceGamepadMethods")
+	end
+	for _, v in pairs(EverlookDBChat.HookedFrames) do
 		hooksecurefunc(_G[v:GetName() .. "EditBox"], 'ClearChat', function(editbox)
 			if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then
 				ChatFrameUtil.DeactivateChat(editbox)

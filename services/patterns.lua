@@ -156,7 +156,7 @@ do
 			k = "@##" .. tostring(t) .. "##@"
 
 			if mt[k] then
-				local cleaned = mt[k]:gsub("(%W)", "%%%1")
+				local cleaned = tostring(mt[k]):gsub("(%W)", "%%%1") -- a match may be a number (a level)
 				text = text:gsub(k, cleaned)
 			end
 			mt[k] = nil

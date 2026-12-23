@@ -71,7 +71,10 @@ NUM_CHAT_WINDOWS = 10
 SELECTED_CHAT_FRAME = ChatFrame3
 
 local function load(path, ...)
-	local chunk, err = loadfile(ROOT .. "/" .. path)
+	local f = assert(io.open(ROOT .. "/" .. path, "rb"))
+	local src = f:read("*a"):gsub("^\239\187\191", "") -- some files start with a byte order mark, which the game skips
+	f:close()
+	local chunk, err = loadstring(src, "@" .. path)
 	if not chunk then error("syntax: " .. err) end
 	return chunk(...)
 end
@@ -464,6 +467,7 @@ local function loadModule(path, extra)
 	function addon:SetModuleDefaults(_, d) made.db.profile = d.profile end
 	function addon:SetModuleOptions() end
 	function addon:SetModuleInit(_, fn) made.init = fn end
+	if extra and extra.setup then extra.setup(addon) end
 	EverlookDBChat = addon -- stays: the module's functions look it up when they run
 	load(path)
 	addon.loader()
@@ -509,8 +513,12 @@ step("Move the chat: Lock keeps, Cancel puts the chat and a free chat box back",
 	function cf:GetWidth() return rect.w end
 	function cf:GetHeight() return rect.h end
 	function cf:GetEffectiveScale() return 1 end
-	function cf:ClearAllPoints() end
-	function cf:SetPoint(_, _, _, l, b) rect.l, rect.b = l, b end
+	-- Edit Mode's own versions on its frames: they write to EditModeManagerFrame, so the addon must not call them
+	local editModeCalls = 0
+	function cf:ClearAllPoints() editModeCalls = editModeCalls + 1 end
+	function cf:SetPoint() editModeCalls = editModeCalls + 1 end
+	function cf:ClearAllPointsBase() end
+	function cf:SetPointBase(_, _, _, l, b) rect.l, rect.b = l, b end
 	function cf:SetSize(w, h) rect.w, rect.h = w, h end
 	function UIParent:GetEffectiveScale() return 1 end
 	function UIParent:GetWidth() return 1920 end
@@ -562,6 +570,160 @@ step("Move the chat: Lock keeps, Cancel puts the chat and a free chat box back",
 	m:SetUnlocked(true)
 	m:SetUnlocked(false)
 	check(not p:IsShown() and not o:IsShown(), "locking from elsewhere closes the panel")
+	eq(editModeCalls, 0, "calls of Edit Mode's SetPoint and ClearAllPoints")
+end)
+
+step("sticky channels: only a value that differs is written into Blizzard's table", function()
+	local writes = {}
+	local function info(name, sticky)
+		return setmetatable({}, { __index = { sticky = sticky }, __newindex = function(_, k, v) writes[#writes + 1] = name .. "." .. k .. "=" .. tostring(v) end })
+	end
+	ChatTypeInfo = { SAY = info("SAY", 1), PARTY = info("PARTY", 1), YELL = info("YELL", 0) }
+	local m = loadModule("modules/ChannelSticky.lua")
+	m:Stickum("SAY", true)
+	m:Stickum("PARTY", true)
+	eq(#writes, 0, "already sticky: writes")
+	m:Stickum("YELL", true)
+	m:Stickum("SAY", false)
+	eq(table.concat(writes, " "), "YELL.sticky=1 SAY.sticky=0", "the ones that change")
+	ChatTypeInfo = nil
+end)
+
+step("hover tooltips: a battle pet link is left out where the game's tooltip has no Owned line", function()
+	GameTooltip.SetOwner = GameTooltip.SetOwner or function() end
+	BattlePetTooltip = { Hide = function() end }
+	local shown = 0
+	BattlePetToolTip_ShowLink = function() BattlePetTooltip.Owned:SetText(""); shown = shown + 1 end
+	local m = loadModule("modules/HoverTips.lua")
+	m:OnHyperlinkEnter(ChatFrame1, "battlepet:1:1:1:1:1:1", "[Cat]")
+	eq(shown, 0, "not opened")
+	m:OnHyperlinkLeave()
+	BattlePetTooltip.Owned = { SetText = function() end }
+	m:OnHyperlinkEnter(ChatFrame1, "battlepet:1:1:1:1:1:1", "[Cat]")
+	eq(shown, 1, "opened where it has one")
+	m:OnHyperlinkLeave()
+	BattlePetTooltip, BattlePetToolTip_ShowLink = nil, nil
+end)
+
+step("chat frames keep Blizzard's gamepad methods with mouse and keyboard", function()
+	LibStub:NewLibrary("AceAddon-3.0", 1).NewAddon = function()
+		return setmetatable({}, { __index = function() return function() end end })
+	end
+	local p = {}
+	load("addon/addon.lua", "EverlookDBChat", p)
+	local cf = { GetName = function() return "ChatFrame1" end }
+	local blizzard = function() end
+	for _, k in ipairs({ "SetGamepadFocus", "ClearGamepadFocus", "HasGamepadFocus", "IsGamepadMenuOpen" }) do cf[k] = blizzard end
+	p.HookedFrames = { ChatFrame1 = cf }
+	local gamepad = false
+	InputUtil = { IsGamepadUIEnabled = function() return gamepad end }
+	p.Addon:ReplaceGamepadMethods()
+	for _, k in ipairs({ "SetGamepadFocus", "ClearGamepadFocus", "HasGamepadFocus", "IsGamepadMenuOpen" }) do
+		eq(cf[k], blizzard, k)
+	end
+	gamepad = true -- INPUT_DEVICE_INTERFACE_TRANSITION
+	p.Addon:ReplaceGamepadMethods()
+	check(cf.IsGamepadMenuOpen ~= blizzard and cf:IsGamepadMenuOpen() == false, "replaced with the gamepad interface")
+	InputUtil = nil
+end)
+
+step("chat substitutions: a value the game hides leaves its code as typed, the rest of the line still goes", function()
+	local secret = {}
+	setmetatable(secret, { __div = function() error("attempt to perform arithmetic on a secret number value") end,
+		__sub = function() error("attempt to perform arithmetic on a secret number value") end })
+	local saved = {}
+	local function set(name, v) saved[#saved + 1] = { name, _G[name] }; _G[name] = v end
+	set("issecretvalue", function(v) return v == secret end)
+	set("ChatEdit_GetActiveWindow", function() end)
+	set("ICON_TAG_RAID_TARGET_STAR1", "rt1")
+	set("UnitExists", function() return true end)
+	set("UnitHealth", function() return secret end)
+	set("UnitHealthMax", function() return 100 end)
+	local level = 60
+	set("UnitLevel", function() return level end)
+	set("UnitName", function() return "Hogger" end)
+	set("GetUnitName", function() return "Isa" end)
+	set("GetGuildInfo", function() return "The Guild" end)
+	set("IsInGuild", function() return nil end) -- you are in no guild; the target is
+	set("C_Map", { GetBestMapForUnit = function() return 1 end, GetPlayerMapPosition = function() return nil end })
+	set("GetRealZoneText", function() return "Elwynn Forest" end)
+	local p = {}
+	load("services/patterns.lua", "EverlookDBChat", p)
+	local sub
+	local m = loadModule("modules/Substitutions.lua", { setup = function(addon)
+		function addon:SetModulePatterns(_, list) sub = list end
+		addon.GetModulePatterns = function() return sub end
+		addon.RegisterMatch = p.RegisterMatch
+	end })
+	for _, v in pairs(sub) do if v then p:RegisterPattern(v, "Substitutions") end end
+	local function say(text)
+		local msg = { MESSAGE = text }
+		msg.MESSAGE = p:MatchPatterns(msg, "OUTBOUND")
+		return (p:ReplaceMatches(msg, "OUTBOUND"))
+	end
+	eq(say("%pn: %tn in %zon"), "Isa: Hogger in Elwynn Forest", "names")
+	eq(say("%tn is level %tl"), "Hogger is level 60", "a number")
+	level = -1
+	eq(say("%tn is level %tl"), "Hogger is level ??", "a level the game does not show")
+	eq(say("%tn of %tg"), "Hogger of The Guild", "the target's guild, not yours")
+	eq(say("me %hc, %hp, %hd; %tn %thp"), "me %hc, %hp, %hd; Hogger %thp", "hidden health")
+	eq(say("at %pos, %tn"), "at %pos, Hogger", "no map position in a dungeon")
+	eq(m:GetSubstDescription({ "PlayerPercentHP" }), "current-prompt", "the settings page draws")
+	for i = #saved, 1, -1 do _G[saved[i][1]] = saved[i][2] end
+end)
+
+step("an alias for a chat command sends through the game's current chat box function", function()
+	local saved = {}
+	local function set(name, v) saved[#saved + 1] = { name, _G[name] }; _G[name] = v end
+	local sent
+	local box = { languageID = 7 }
+	function box:ProcessChatType(msg, command) self.text, self.type = msg, command; return true end
+	function box:GetChatType() return self.type end
+	function box:GetText() return self.text end
+	set("strlen", string.len); set("strsub", string.sub); set("strfind", string.find)
+	set("ChatEdit_ParseText", function() end)
+	set("ChatEdit_ChooseBoxForSend", nil) -- not in this client's chat code
+	set("ChatFrameUtil", { ChooseBoxForSend = function() return box end, SubstituteChatMessageBeforeSend = function(t) return t end })
+	set("hash_ChatTypeInfoList", { ["/G"] = "GUILD" })
+	set("C_ChatInfo", { InChatMessagingLockdown = function() return false end,
+		SendChatMessage = function(text, chatType, language) sent = table.concat({ text, chatType, language }, "|") end })
+	local m = loadModule("modules/Alias.lua", { setup = function(addon)
+		function addon:ReplaceMatches(text) return text end
+		addon.Addon.ProcessUserEnteredChat = function() end
+	end })
+	m.Aliases = { gg = "g gratz" }
+	m:ExecuteAlias("gg", "Isa")
+	eq(sent, "gratz Isa|GUILD|7", "sent")
+	for i = #saved, 1, -1 do _G[saved[i][1]] = saved[i][2] end
+end)
+
+-- The scroll bar and the search button run a script every frame: one wrong call there is an error per frame.
+step("scroll bar and search button: their OnUpdate runs with the mouse over the chat and away from it", function()
+	local cf = CreateFrame("ScrollingMessageFrame", "ChatFrame78")
+	local over, max = false, 40
+	function cf:IsMouseOver() return over end
+	function cf:GetNumVisibleLines() return 10 end
+	function cf:GetScrollOffset() return 5 end
+	function cf:GetMaxScrollRange() return max end
+	local bar = loadModule("modules/Buttons.lua"):CreateScrollBar(cf)
+	local button = loadModule("modules/Search.lua"):CreateSearchButton(cf)
+	for _, f in ipairs({ bar, bar.bottom, button }) do function f:IsMouseOver() return false end end
+	local function tick()
+		bar:GetScript("OnUpdate")(bar, 1)
+		button:GetScript("OnUpdate")(button, 1)
+	end
+	tick()
+	eq(bar:GetAlpha(), 0.35, "scroll bar, mouse away")
+	eq(button:GetAlpha(), 0, "search button, mouse away")
+	check(bar.bottom:IsShown(), "scrolled up: jump to newest shows")
+	eq(bar:GetValue(), 35, "the thumb follows the chat")
+	over = true
+	tick()
+	eq(bar:GetAlpha(), 1, "scroll bar, mouse over the chat")
+	eq(button:GetAlpha(), 1, "search button, mouse over the chat")
+	max = 0
+	tick()
+	check(bar:GetAlpha() == 0 and not bar.bottom:IsShown(), "nothing to scroll")
 end)
 
 print(string.format("\n%d passed, %d failed", passes, #failures))

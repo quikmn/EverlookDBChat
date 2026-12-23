@@ -424,7 +424,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		-- Chat Type
 		local chatCmd = hash_ChatTypeInfoList and hash_ChatTypeInfoList['/'..cmd]
 		if chatCmd then
-			local editBox = ChatEdit_ChooseBoxForSend()
+			local editBox = (ChatEdit_ChooseBoxForSend or ChatFrameUtil.ChooseBoxForSend)()
 			if editBox:ProcessChatType(msg, chatCmd, 1) then
 				local type = editBox:GetChatType();
 				local text = editBox:GetText();

@@ -90,7 +90,11 @@ EverlookDBChat:AddModuleToLoad(function()
 
 		self.buildingMenu = true
 
-		val = val and val.matchfunc and val.matchfunc() or PL["NO MATCHFUNC FOUND"]
+		if val and val.matchfunc then
+			val = val.matchfunc() or "?"
+		else
+			val = PL["NO MATCHFUNC FOUND"]
+		end
 		val = PL["current-prompt"]:format("|cff80ff80" .. tostring(val) .. "|r"):gsub("%%%%", "%%")
 
 		self.buildingMenu = false
@@ -124,6 +128,11 @@ EverlookDBChat:AddModuleToLoad(function()
 
 	do
 		local function edbchat_match(text)
+			-- hidden by the game (health, usually power): nothing to send, the code stays as typed
+			if issecretvalue and issecretvalue(text) then
+				return nil
+			end
+
 			text = text or ""
 
 			if module.buildingMenu then
@@ -131,6 +140,17 @@ EverlookDBChat:AddModuleToLoad(function()
 			end
 
 			return EverlookDBChat:RegisterMatch(text, "OUTBOUND")
+		end
+
+		-- A hidden value can't be calculated with, and there is no map position in a dungeon: the code then stays as
+		-- typed instead of an error for the whole message.
+		local function readable(matchfunc)
+			return function(...)
+				local ok, text = pcall(matchfunc, ...)
+				if ok then
+					return text
+				end
+			end
 		end
 
 		local function Zone()
@@ -291,6 +311,9 @@ EverlookDBChat:AddModuleToLoad(function()
 			local level = PL["<notarget>"]
 			if UnitExists("target") then
 				level = UnitLevel("target")
+				if level == -1 then
+					level = "??" -- too high to show, as on the target frame
+				end
 			end
 			return edbchat_match(level)
 		end
@@ -298,10 +321,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		local function TargetGuild()
 			local guild = PL["<notarget>"]
 			if UnitExists("target") then
-				guild = PL["<noguild>"]
-				if IsInGuild("target") then
-					guild = GetGuildInfo("target") or ""
-				end
+				guild = GetGuildInfo("target") or PL["<noguild>"] -- IsInGuild only knows your own character
 			end
 			return edbchat_match(guild)
 		end
@@ -427,7 +447,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		 * %ail = your average item level
 		 --]]
 
-		EverlookDBChat:SetModulePatterns(module, {
+		local patterns = {
 			{ pattern = "(%%thd)", matchfunc = TargetHealthDeficit, optname = PL["TargetHealthDeficit"], type = "OUTBOUND" },
 			{
 				pattern = "(%%thp)",
@@ -476,6 +496,10 @@ EverlookDBChat:AddModuleToLoad(function()
 			{ pattern = "(%%xpos)", matchfunc = Xpos, optname = PL["MapXPos"], type = "OUTBOUND" },
 			{ pattern = "(%%rnd)", matchfunc = Rand, optname = PL["RandNum"], type = "OUTBOUND" },
 		}
+		for _, v in pairs(patterns) do
+			if v then v.matchfunc = readable(v.matchfunc) end
+		end
+		EverlookDBChat:SetModulePatterns(module, patterns)
 
 		--[[ TODO:
 				 %%fhp - focus health
@@ -485,7 +509,7 @@ EverlookDBChat:AddModuleToLoad(function()
 				 %%fl
 				 %%fvr
 				 %%fvn
-				 ]])
+				 ]]
 	end
 
 	return

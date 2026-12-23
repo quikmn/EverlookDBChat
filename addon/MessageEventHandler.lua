@@ -100,7 +100,7 @@ function private.MessageEventHandler(self, event, ...)
 		return
 	elseif (type == "BN_INLINE_TOAST_BROADCAST") then
 		if (arg1 ~= "") then
-			arg1 = C_StringUtil.RemoveContiguousSpaces(arg1)
+			arg1 = C_StringUtil.RemoveContiguousSpaces(arg1, 4)
 			local linkDisplayText = ("[%s]"):format(arg2)
 			local playerLink = private.GetBNPlayerLink(arg2, linkDisplayText, arg13, arg11, ChatFrameUtil.GetChatCategory(type), 0)
 			self:AddMessage(string.format(BN_INLINE_TOAST_BROADCAST, playerLink, arg1), info.r, info.g, info.b, info.id)

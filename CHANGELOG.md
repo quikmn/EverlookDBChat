@@ -1,5 +1,15 @@
 # EverlookDB Chat
 
+## Unreleased
+
+- Edit Mode: a chat placed with Move the chat no longer passes the addon on to Edit Mode, which led to errors on the party and target frames while Edit Mode was open.
+- Commands typed in chat: opening and closing the chat box no longer marks it as changed by an addon, which could get /target or the Cancel button of /logout blocked. Not for players with the gamepad interface on; there it stays as it was.
+- Hovering a battle pet link no longer causes an error.
+- Substitutions (off by default): %tl (level of your target), %rnd and %ail caused an error; they work now. The game hides health, and usually mana, from addons: those codes stay as you typed them and the rest of the line is still sent.
+- Substitutions: %tg shows your target's guild also when you are in no guild yourself.
+- Alias: an alias for a chat command (gg for "g gratz") sends through the game's current chat box function; the old one it called is gone from the game's chat code.
+- A Battle.net friend's broadcast in chat no longer causes an error.
+
 ## v0.5.0 (2026-12-22)
 
 - Search button: a magnifier at the top right of each chat window, seen while the mouse is over it. A click opens the chat search (the same as Ctrl+F).

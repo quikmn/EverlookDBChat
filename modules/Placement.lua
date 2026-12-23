@@ -22,8 +22,9 @@
 --     placement. "Give the chat back to Edit Mode" ends it.
 --
 -- How it stays out of Blizzard's way: ChatFrame1 is not protected; it is only
--- moved with SetPoint/SetSize. Edit Mode is watched with HookScript and
--- hooksecurefunc only; nothing of Edit Mode is called or written. No
+-- moved with the frame's own SetPoint/SetSize (SetPointBase, see Apply). Edit
+-- Mode is watched with HookScript and hooksecurefunc only; nothing of Edit
+-- Mode is called or written. No
 -- UIPanelWindows, ShowUIPanel, HideUIPanel or UISpecialFrames: Escape is the
 -- mode panel's own key handler (EverlookUI's CloseOnEscape), which leaves the
 -- keyboard alone in combat.
@@ -198,8 +199,12 @@ EverlookDBChat:AddModuleToLoad(function()
 			return
 		end
 		applying = true
-		cf:ClearAllPoints()
-		cf:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", r.l, r.b)
+		-- Edit Mode replaces ClearAllPoints and SetPoint on its frames with its own, which also write to
+		-- EditModeManagerFrame. Called from here they taint it, and Edit Mode then fails on the party and target
+		-- frames. The frame's own methods stay available as ClearAllPointsBase and SetPointBase.
+		local clear, setPoint = cf.ClearAllPointsBase or cf.ClearAllPoints, cf.SetPointBase or cf.SetPoint
+		clear(cf)
+		setPoint(cf, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", r.l, r.b)
 		cf:SetSize(r.w, r.h)
 		applying = false
 		local m = editbox()

@@ -68,6 +68,10 @@ EverlookDBChat:AddModuleToLoad(function()
 		-- battle pet tooltips
 		GameTooltip:Hide()
 		if linkType == "battlepet" then
+			-- WoW Forever's battle pet tooltip has no Owned line, and Blizzard's function fails without it.
+			if not (BattlePetTooltip and BattlePetTooltip.Owned) then
+				return
+			end
 			showingTooltip = BattlePetTooltip
 			GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
 			BattlePetToolTip_ShowLink(text)
