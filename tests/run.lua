@@ -98,10 +98,10 @@ step("profile import on client build 71037 (GetRealmName \"\"): set for AceDB's 
 	GetRealmName = function() return "" end
 	C_EncodingUtil = { DecodeBase64 = function(s) return s end,
 		DeserializeCBOR = function() return { profile = { a = 1 }, namespaces = {} } end }
-	p.db = { keys = { char = "Miy Sake" }, sv = { profiles = {}, profileKeys = {}, namespaces = {} } }
+	p.db = { keys = { char = "Mira Teststone" }, sv = { profiles = {}, profileKeys = {}, namespaces = {} } }
 	p:ImportProfile("x", "Imported")
-	eq(p.db.sv.profileKeys["Miy Sake"], "Imported", "this character's profile")
-	eq(next(p.db.sv.profileKeys), "Miy Sake", "a second, nameless key")
+	eq(p.db.sv.profileKeys["Mira Teststone"], "Imported", "this character's profile")
+	eq(next(p.db.sv.profileKeys), "Mira Teststone", "a second, nameless key")
 	GetRealmName, C_EncodingUtil = realName, realEnc
 end)
 
