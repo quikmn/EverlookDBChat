@@ -113,10 +113,7 @@ EverlookDBChat:AddModuleToLoad(function()
 				type = "execute",
 				order = 31,
 				func = function()
-					local acd = LibStub("AceConfigDialog-3.0", true)
-					if acd then
-						acd:SelectGroup("EverlookDB Chat", "display", "EverlookDBChat_Fading")
-					end
+					EverlookDBChat.OpenSettings("Fading")
 				end,
 			},
 			focusheader = {

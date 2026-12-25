@@ -1,5 +1,6 @@
 -- Offline tests for /echat (addon/commands.lua): loads LibStub, EverlookUI and the command file against wowmock.lua
--- with a stand-in for the addon (its modules, AceDB profile and AceConfig window), then drives the slash command.
+-- with a stand-in for the addon (its modules and AceDB profile), then drives the slash command. The settings pages with
+-- the real modules are in tests/settings.lua.
 local ROOT = ...
 local failures, passes = {}, 0
 
@@ -43,7 +44,6 @@ function modules.CopyChat:DoCopyChat(f) calls[#calls + 1] = "copy " .. tostring(
 function modules.Calm:ToggleFocus() calls[#calls + 1] = "focus" end
 function modules.Alias:listAliases(q) calls[#calls + 1] = "aliases " .. tostring(q) end
 
-local windowOpen = false
 local private = {
 	EnableTasks = {},
 	db = {
@@ -57,9 +57,7 @@ private.Addon = {
 	GetModule = function(_, name) return modules[name] end,
 }
 function private:GetModule(name) local m = modules[name]; return m and m:IsEnabled() and m or nil end
-function private:ToggleOptionsWindow() windowOpen = not windowOpen end
-function private:IsOptionsWindowShown() return windowOpen end
-function private:UpdateOptions() end
+function private:GetLocalizer() return setmetatable({}, { __index = function(_, k) return k end }) end
 
 strmatch = strmatch or string.match -- Ace's LibStub uses it
 local cleared = {}
@@ -84,6 +82,8 @@ step("load LibStub, EverlookUI and addon/commands.lua", function()
 	load("Libs/EverlookUI/EverlookUI.lua")
 	load("addon/placement.lua", "EverlookDBChat", private)
 	modules.Placement.state = private.Placement.NewState({}, {})
+	load("addon/options.lua", "EverlookDBChat", private)
+	private.EnableTasks[#private.EnableTasks] = nil -- the names of the game's chat windows
 	load("addon/commands.lua", "EverlookDBChat", private)
 	for _, task in ipairs(private.EnableTasks) do task(private) end
 	check(private.app, "app made")
@@ -108,15 +108,16 @@ end)
 local function slash(msg) SlashCmdList.EDBCHAT(msg) end
 
 step("/echat and /edbchat open the window", function()
+	local app = private.app
 	slash("")
-	check(windowOpen, "bare /echat opens the window")
+	check(app:IsShown(), "bare /echat opens the window")
 	slash("")
-	check(not windowOpen, "and closes it")
+	check(not app:IsShown(), "and closes it")
 	slash("options")
-	check(windowOpen, "/echat options opens it")
+	check(app:IsShown(), "/echat options opens it")
 	slash("options")
-	check(windowOpen, "options never closes it")
-	windowOpen = false
+	check(app:IsShown(), "options never closes it")
+	app:Close()
 end)
 
 step("/echat help lists find, clear, copy, focus and blacklist", function()
@@ -155,39 +156,15 @@ step("modules are on/off settings: /echat timestamps off, off timestamps, get", 
 	check(modules.Search.enabled, "/echat search on")
 end)
 
-step("/echat search <words> finds a setting, opens its page and keeps the words", function()
-	local selected
-	local acd = LibStub:NewLibrary("AceConfigDialog-3.0", 1) or LibStub("AceConfigDialog-3.0")
-	function acd:SelectGroup(app, ...) selected = app .. ":" .. table.concat({ ... }, "/") end
-	private.Options = { type = "group", args = {
-		modules = { type = "group", name = "Modules", order = 1, args = {
-			calm = { type = "group", name = "Calm", args = {
-				hdr = { type = "header", name = "Fewer lines" },
-				fewlines = { type = "toggle", name = "Fewer lines on screen", desc = "Show only the newest lines" },
-			}, plugins = { x = { whisperpin = { type = "toggle", name = function() return "Whispers are never missed" end } } } },
-			history = { type = "group", name = "History", args = {
-				scrollback = { type = "toggle", name = "Scrollback", desc = "Store the chat lines between sessions" },
-			} },
-		} },
-	} }
-	windowOpen = false
-	MOCK.log = {}
-	slash("search fewer lines")
-	check(windowOpen, "window opened")
-	eq(selected, "EverlookDB Chat:modules/calm", "page of the best match")
-	check(logHas("Modules > Calm > Fewer lines on screen"), "names the match: " .. lastLog())
-	selected = nil
-	slash("search whispers")
-	eq(selected, "EverlookDB Chat:modules/calm", "plugin options are searched")
-	slash("search between sessions")
-	eq(selected, "EverlookDB Chat:modules/history", "descriptions are searched")
-	MOCK.log = {}
-	slash("search zzqx")
-	check(logHas("no setting matches 'zzqx'"), "says nothing matched: " .. lastLog())
+step("/echat search <words> searches in the window; search off still switches the module", function()
+	local app = private.app
+	slash("search calm")
+	check(app:IsShown() and app.searching, "window open, searching")
+	app:Close()
 	slash("search off")
-	check(not modules.Search.enabled, "/echat search off still switches the module")
+	check(not modules.Search.enabled, "/echat search off")
 	slash("search on")
-	windowOpen = false
+	check(modules.Search.enabled, "/echat search on")
 end)
 
 step("find, clear, copy, focus, aliases, blacklist under /echat", function()
@@ -375,37 +352,32 @@ step("the page in the EverlookDB window: status, rows and clicks", function()
 	eq(page.status(), on .. " of " .. total .. " modules on", "status")
 	local labels = {}
 	for i, r in ipairs(page.rows) do labels[i] = r.label end
-	eq(table.concat(labels, "|"), "Move the chat|Copy chat|Modules on or off|All chat settings", "rows")
+	eq(table.concat(labels, "|"), "Look|Messages|Tools|Profiles|Move the chat|Copy chat", "rows")
 	eq(page.primary, nil, "no gold button")
+	-- the pages are tabs of the home, with how many modules are on in each
+	eq(page.rows[1].app, private.app, "Look is a page of the app")
+	eq(page.rows[1].section, "look", "its page")
+	local n1, n2 = private.GroupCounts("tools")
+	eq(page.rows[3].value(), n1 .. " / " .. n2, "Tools: modules on")
+	eq(page.rows[4].value(), nil, "Profiles: no count")
+	page.rows[3].onClick()
+	check(private.app:IsShown() and private.app.current == "tools", "a click opens the page")
+	private.app:Close()
 	-- Move the chat flips placement mode
 	local m = modules.Placement
 	m.enabled = true
 	if m:IsUnlocked() then m:SetUnlocked(false) end
-	page.rows[1].onClick()
-	check(m:IsUnlocked() and page.rows[1].value() == "Unlocked", "move: unlocked")
-	page.rows[1].onClick()
-	check(not m:IsUnlocked() and page.rows[1].value() == nil, "move: locked again")
+	page.rows[5].onClick()
+	check(m:IsUnlocked() and page.rows[5].value() == "Unlocked", "move: unlocked")
+	page.rows[5].onClick()
+	check(not m:IsUnlocked() and page.rows[5].value() == nil, "move: locked again")
 	-- Copy chat copies the selected window
 	local n = #calls
-	page.rows[2].onClick()
+	page.rows[6].onClick()
 	eq(calls[n + 1], "copy ChatFrame3", "copy")
-	-- the settings window, on the module switches page
-	local selected
-	local acd = LibStub:NewLibrary("AceConfigDialog-3.0", 1) or LibStub("AceConfigDialog-3.0")
-	function acd:SelectGroup(app, ...) selected = app .. ":" .. table.concat({ ... }, "/") end
-	windowOpen = false
-	page.rows[3].onClick()
-	check(windowOpen, "module switches: window opened")
-	eq(selected, "EverlookDB Chat:modulecontrol", "module switches page")
-	page.rows[4].onClick()
-	check(windowOpen, "all settings: stays open")
-	windowOpen = false
-	page.settings()
-	check(windowOpen, "Settings opens the window")
-	windowOpen = false
 	page.open()
-	check(windowOpen, "Open opens the window")
-	windowOpen = false
+	check(private.app:IsShown(), "Open opens the window")
+	private.app:Close()
 end)
 
 ------------------------------------------------------------------------

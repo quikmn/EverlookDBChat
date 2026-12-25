@@ -18,7 +18,7 @@
 ## Category-zhCN: 聊天
 ## Category-zhTW: 對話
 
-## OptionalDeps: LibSink-2.0, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, LibDataBroker-1.1, LibDBIcon-1.0, LibAlts-1.0, LibChatAnims
+## OptionalDeps: LibSink-2.0, LibSharedMedia-3.0, LibDataBroker-1.1, LibDBIcon-1.0, LibAlts-1.0, LibChatAnims
 
 ## SavedVariables: EverlookDBChatDB
 ## SavedVariablesPerCharacter: EverlookDBChatCharDB, EverlookDBChatHighCPUCharDB

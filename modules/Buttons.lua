@@ -119,7 +119,7 @@ EverlookDBChat:AddModuleToLoad(function()
 			self.disabledB3 = true
 			buttons3.db.profile.on = false
 			buttons3:Disable()
-			LibStub("AceConfigRegistry-3.0"):NotifyChange("EverlookDB Chat")
+			EverlookDBChat:UpdateOptions()
 		end
 
 		self:APLyAllSettings()

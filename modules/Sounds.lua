@@ -125,7 +125,7 @@ EverlookDBChat:AddModuleToLoad(function()
 				get = "GetChanOptValue",
 				set = "SetChanOptValue",
 				dialogControl = 'LSM30_Sound',
-				values = AceGUIWidgetLSMlists.sound,
+				values = EverlookDBChat.Media:HashTable("sound"),
 			}
 		}
 

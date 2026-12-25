@@ -234,7 +234,6 @@ do
 		local module = private.Addon:NewModule(name, prototype, ...)
 		module.PL = private:GetLocalizer(name)
 
-		private:CreateModuleControlOption(name)
 		if private.db.profile.modules[module.moduleName] == 2 then
 			module:Disable()
 		end

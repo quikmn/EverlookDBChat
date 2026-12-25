@@ -342,7 +342,7 @@ EverlookDBChat:AddModuleToLoad(function()
 				dialogControl = 'LSM30_Sound',
 				get = "GetPatternValue",
 				set = "SetPatternValue",
-				values = AceGUIWidgetLSMlists.sound,
+				values = EverlookDBChat.Media:HashTable("sound"),
 			},
 			hilight = {
 				type = "toggle",
@@ -829,7 +829,7 @@ EverlookDBChat:AddModuleToLoad(function()
 	end
 
 	function module:RefreshOptions()
-		LibStub("AceConfigRegistry-3.0"):NotifyChange("EverlookDB Chat")
+		EverlookDBChat:UpdateOptions()
 	end
 
 	function module:ChatframeSink(source, text, r, g, b)

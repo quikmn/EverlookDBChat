@@ -16,13 +16,13 @@ It is made of about 40 small modules. Each one adds one thing to your chat, and 
 - **Commands first:** a line that starts with `/` is a command in every chat mode, also while you whisper a Battle.net friend.
 - **Search** (`/find`), **highlight words**, **filters**, **aliases**, **tell target** (`/tt`) and more.
 
-Settings: type `/echat`, or open the game's Settings under AddOns.
+Settings: type `/echat`, or open Chat's page in the EverlookDB window (`/edb`). Every feature is a card with a switch; click it for its settings.
 
 ## Commands
 
 `/echat` (also `/edbchat`) follows the same pattern as every EverlookDB addon:
 
-- `/echat` opens the settings window; it's also under Settings > AddOns.
+- `/echat` opens the settings; `/echat search <words>` finds one.
 - Every module switches from chat: `/echat timestamps off`, `/echat off timestamps`, `/echat calm on`. `/echat get` lists the modules and whether each is on.
 - `/echat find <words>` searches the current chat window; `/echat clear` (or `clear all`) clears it; `/echat copy` copies it; `/echat focus` hides the numbered channels (Calm). These work even when another chat addon owns `/find` or `/clear`.
 - `/echat blacklist <word>` and `/echat unblacklist <word>` stop or start treating a word as a player name (after a reload).

@@ -98,7 +98,7 @@ EverlookDBChat:AddModuleToLoad(function()
 				desc = PL["Set the text font face for all chat windows."],
 				type = "select",
 				dialogControl = 'LSM30_Font',
-				values = AceGUIWidgetLSMlists.font,
+				values = EverlookDBChat.Media:HashTable("font"),
 				order = 110,
 			},
 			size = {

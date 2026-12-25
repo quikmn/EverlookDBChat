@@ -275,7 +275,7 @@ EverlookDBChat:AddModuleToLoad(function()
 						desc = "Select the tab text font.",
 						type = "select",
 						dialogControl = "LSM30_Font",
-						values = (AceGUIWidgetLSMlists and AceGUIWidgetLSMlists.font) or {},
+						values = EverlookDBChat.Media:HashTable("font"),
 						order = 170,
 					},
 					fontsize = {

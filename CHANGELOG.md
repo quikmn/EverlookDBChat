@@ -1,5 +1,17 @@
 # EverlookDB Chat
 
+## v0.6.0 (2026-12-25)
+
+- New settings, in the same style as the other EverlookDB addons: every feature is a card with a switch, on three pages (Look, Messages, Tools). Click a card for its settings. The old settings window is gone.
+- The settings are right on Chat's page in the EverlookDB window (/edb), with how many features are on in each tab. /echat opens the same pages in Chat's own window.
+- Search settings finds every option, also on pages you haven't opened. `/echat search <words>` does the same from chat.
+- Shorter names and plain descriptions. Long explanations moved to the end of their page.
+- Chat windows are ticked in one line, a short channel name is one row with its switch, and long lists (fonts, sounds) scroll. A font shows itself in the list, and a sound plays when you choose it.
+- Undo takes back the last change.
+- Profiles have their own page: switch, make a new one, copy, delete or reset.
+- Nothing changes in how your chat is set up: all your settings are kept.
+- Less to load when you log in: three old settings libraries are no longer part of the addon.
+
 ## v0.5.1 (2026-12-23)
 
 - Edit Mode: a chat placed with Move the chat no longer passes the addon on to Edit Mode, which led to errors on the party and target frames while Edit Mode was open.

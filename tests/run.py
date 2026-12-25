@@ -24,7 +24,11 @@ def main() -> int:
 
     print("saved chat history:")
     sys.argv = sys.argv[:1]
-    return 1 if (failures or scrollback.main()) else 0
+    failures = failures or scrollback.main()
+    import settings
+
+    print("settings pages, with the real modules:")
+    return 1 if (settings.main() or failures) else 0
 
 
 if __name__ == "__main__":

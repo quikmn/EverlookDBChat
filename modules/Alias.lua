@@ -284,7 +284,7 @@ EverlookDBChat:AddModuleToLoad(function()
 			table.sort(self.db.profile.aliases)
 			table.sort(self.Aliases)
 
-			LibStub("AceConfigRegistry-3.0"):NotifyChange("EverlookDB Chat")
+			EverlookDBChat:UpdateOptions()
 
 			self:warnUser(string.format(PL["/%s aliased to: /%s"], clralias(alias['name']), clrexpansion(alias['value'])))
 		end
@@ -313,7 +313,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		self.Aliases[aliasname] = nil
 		self.db.profile.aliases[aliasname] = nil
 
-		LibStub("AceConfigRegistry-3.0"):NotifyChange("EverlookDB Chat")
+		EverlookDBChat:UpdateOptions()
 
 		return oldalias
 	end

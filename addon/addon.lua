@@ -159,9 +159,6 @@ function addon:OnInitialize()
 
 	EverlookDBChat.callbacks = LibStub("CallbackHandler-1.0"):New(EverlookDBChat, "RegisterChatEvent", "UnregisterChatEvent", "UnregisterAllChatEvents")
 
-	EverlookDBChat.Options.args.profiles = LibStub("AceDBOptions-3.0"):GetOptionsTable(EverlookDBChat.db)
-	EverlookDBChat.Options.args.profiles.order = tonumber(-1)
-
 	EverlookDBChat.Media = LibStub("LibSharedMedia-3.0")
 	SOUND = EverlookDBChat.Media.MediaType.SOUND
 

@@ -35,7 +35,6 @@ globals = {
 	"CHAT_SMARTGROUP_GET",
 
 	-- Libraries
-	"AceGUIWidgetLSMlists",
 	"GLDG_Data",
 	"LibStub",
 	"LOKWhoIsWho_Config",

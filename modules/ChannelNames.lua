@@ -306,7 +306,7 @@ EverlookDBChat:AddModuleToLoad(function()
 	end
 
 	function module:RefreshOptions()
-		LibStub("AceConfigRegistry-3.0"):NotifyChange("EverlookDB Chat")
+		EverlookDBChat:UpdateOptions()
 	end
 
 	function module:AddNickname(info, name)
