@@ -352,7 +352,7 @@ step("the page in the EverlookDB window: status, rows and clicks", function()
 	eq(page.status(), on .. " of " .. total .. " modules on", "status")
 	local labels = {}
 	for i, r in ipairs(page.rows) do labels[i] = r.label end
-	eq(table.concat(labels, "|"), "Look|Messages|Tools|Profiles|Move the chat|Copy chat", "rows")
+	eq(table.concat(labels, "|"), "Look|Messages|Tools|Profiles|Move the chat|Chat lines", "rows")
 	eq(page.primary, nil, "no gold button")
 	-- the pages are tabs of the home, with how many modules are on in each
 	eq(page.rows[1].app, private.app, "Look is a page of the app")
@@ -371,7 +371,7 @@ step("the page in the EverlookDB window: status, rows and clicks", function()
 	check(m:IsUnlocked() and page.rows[5].value() == "Unlocked", "move: unlocked")
 	page.rows[5].onClick()
 	check(not m:IsUnlocked() and page.rows[5].value() == nil, "move: locked again")
-	-- Copy chat copies the selected window
+	-- Chat lines opens on the selected window
 	local n = #calls
 	page.rows[6].onClick()
 	eq(calls[n + 1], "copy ChatFrame3", "copy")
@@ -696,6 +696,161 @@ step("scroll bar and search button: their OnUpdate runs with the mouse over the 
 	max = 0
 	tick()
 	check(bar:GetAlpha() == 0 and not bar.bottom:IsShown(), "nothing to scroll")
+end)
+
+-- Chat lines (services/chatlines.lua): plain text, marks, the parts of a line, the search and the channel filter.
+local CLp = {}
+step("chat lines: load", function()
+	ChatTypeInfo = ChatTypeInfo or {
+		SAY = { r = 1, g = 1, b = 1, id = 1 }, YELL = { r = 1, g = 0.25, b = 0.25, id = 6 },
+		GUILD = { r = 0.25, g = 1, b = 0.25, id = 4 }, WHISPER = { r = 1, g = 0.5, b = 1, id = 7 },
+		CHANNEL = { r = 1, g = 0.75, b = 0.75, id = 17 }, SYSTEM = { r = 1, g = 1, b = 0, id = 2 },
+	}
+	date = date or os.date
+	load("services/chatlines.lua", "EverlookDBChat", CLp)
+	check(CLp.ChatLines, "ChatLines")
+end)
+local CL = CLp.ChatLines or {}
+-- a trade line as the game and Timestamps write it
+local TRADE = "|cff8d94a3[20:14]|r |Hchannel:channel:2|h[2. Trade - City]|h |Hplayer:Kel-Realm:12:CHANNEL:2|h[|cffc79c6eKel|r]|h: WTB |cffa335ee|Hitem:19019::::|h[Thunderfury]|h|r now, pst || 5g"
+
+step("chat lines: plain text has no codes, a link is its text", function()
+	eq(CL.Plain(TRADE), "[20:14] [2. Trade - City] [Kel]: WTB [Thunderfury] now, pst | 5g")
+	eq(CL.Plain("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t star |Kq12|k here"), " star ??? here", "icons and Battle.net names")
+	eq(CL.Plain("plain"), "plain")
+	-- the fast plain text and the runs' plain text are the same (marks are found in one and drawn in the other)
+	for _, raw in ipairs({ TRADE, "a || b |cffzz c", "|TX:0|t|Hp:q|h[x]|h |Kabc|k|n end", "odd |H no close", "|cff112233[20:01]|r |r|r x" }) do
+		local _, viaRuns = CL.Runs(raw)
+		eq(CL.Plain(raw), viaRuns, "same plain text for " .. raw)
+	end
+end)
+
+step("chat lines: the parts of a line", function()
+	local l = CL.Parse({ message = TRADE, r = 1, g = 0.75, b = 0.75, extraData = { 17 } })
+	eq(l.time, "20:14", "time")
+	eq(l.channel, "Trade", "channel")
+	eq(l.key, "trade", "key")
+	eq(l.sender, "Kel", "sender")
+	eq(l.senderName, "Kel-Realm", "name")
+	eq(l.plain:sub(l.bodyFrom), "WTB [Thunderfury] now, pst | 5g", "text")
+	eq(l.low, "[kel]: wtb [thunderfury] now, pst | 5g", "a search looks at the name and the text")
+	local w = CL.Parse({ message = "|cff8d94a3[20:15]|r |Hplayer:Tharion:5:WHISPER|h[Tharion]|h whispers: are you up?", r = 1, g = 0.5, b = 1 })
+	eq(w.channel, "Whisper", "a whisper by its colour and words")
+	eq(w.plain:sub(w.bodyFrom), "are you up?", "the words after whispers:")
+	local sys = CL.Parse({ message = "You receive loot: [Copper Ore].", r = 1, g = 1, b = 0, serverTime = 0 })
+	eq(sys.channel, "System", "a system line by its colour")
+	check(sys.sender == nil, "no sender")
+	eq(sys.time, date("%H:%M", 0), "the saved time of a line from last session")
+	local g = CL.Parse({ message = "|Hchannel:GUILD|h[Guild]|h |Hplayer:Morwen|h[Morwen]|h: hi", r = 0.25, g = 1, b = 0.25 })
+	eq(g.channel, "Guild", "guild by its channel link")
+	check(CL.Parse({ message = MOCK.Secret("hidden") }) == nil, "a line hidden from addons is left out")
+end)
+
+step("chat lines: every match is marked, the line otherwise the same", function()
+	local entry = { message = TRADE }
+	local marked, n = CL.MarkEntry(entry, "THUNDER", { hl = "ff3df2ff" })
+	eq(n, 1, "one match")
+	check(marked:find("|cff3df2ffThunder|r", 1, true), "the match in the mark colour: " .. marked)
+	check(marked:find("|Hitem:19019::::|h", 1, true) and marked:find("|Hplayer:Kel-Realm:12:CHANNEL:2|h", 1, true), "links kept")
+	eq(CL.Plain(marked), CL.Plain(TRADE), "same text")
+	check(not marked:find("|c[^f]"), "colours written flat")
+	local _, none = CL.MarkEntry(entry, "20:14")
+	eq(none, 0, "the time is not searched")
+	local m2, n2 = CL.MarkEntry({ message = "|Hplayer:Kel|h[Kel]|h: kel and KEL" }, "kel")
+	eq(n2, 3, "the name and each word")
+	eq(CL.Plain(m2), "[Kel]: kel and KEL")
+	local esc = CL.MarkEntry({ message = "|Hplayer:A|h[A]|h: a || b" }, "b")
+	check(esc:find("a || |c", 1, true), "an escaped bar stays escaped: " .. esc)
+end)
+
+local function chatLines(n)
+	local lines = {}
+	local chans = { { "Trade", 2 }, { "General", 1 }, { "LookingForGroup", 4 } }
+	for i = 1, n do
+		local c = chans[i % 3 + 1]
+		local text = (i % 7 == 0) and "get EverlookDB now" or ("line " .. i)
+		lines[i] = { entry = { message = ("|Hchannel:channel:%d|h[%d. %s]|h |Hplayer:P%d|h[P%d]|h: %s"):format(c[2], c[2], c[1], i, i, text) } }
+	end
+	return lines
+end
+
+step("chat lines: the search and the channel filter, with counts", function()
+	local lines = {}
+	for i, l in ipairs(chatLines(21)) do lines[i] = CL.Parse(l.entry) end
+	local out, counts = CL.Filter(lines, "everlookdb")
+	eq(#out, 3, "3 lines have it")
+	eq(out[1], 7, "oldest first")
+	local total = 0
+	for _, c in pairs(counts) do total = total + c end
+	eq(total, 3, "counted per channel")
+	local hidden = { [lines[7].key] = true }
+	local out2, counts2 = CL.Filter(lines, "EverlookDB", hidden)
+	eq(#out2, 3 - counts2[lines[7].key], "a hidden channel's lines are left out")
+	eq(counts2[lines[7].key], counts[lines[7].key], "and still counted on its chip")
+	local all = CL.Filter(lines, "")
+	eq(#all, 21, "no search: every line")
+	local p1 = CL.Filter(lines, "p1")
+	eq(#p1, 11, "a name matches: P1 and P10 to P19")
+end)
+
+step("chat lines: many lines are read and searched a few milliseconds per frame", function()
+	local lines = chatLines(6000)
+	CL.budget = 0 -- every yield point gives the frame back
+	local got
+	local job = CL.FilterJob(lines, "everlookdb", nil, function(out, counts, skipped) got = { out, counts, skipped } end)
+	check(got == nil, "not done in the first frame")
+	local frames = 0
+	while CL.RunJobs() do frames = frames + 1 end
+	CL.budget = 6
+	check(got, "done")
+	check(frames > 10, "spread over frames: " .. frames)
+	eq(#got[1], math.floor(6000 / 7), "every line with the word")
+	eq(got[3], 0, "none skipped")
+	check(not job:IsRunning(), "finished")
+	local small = chatLines(50)
+	local now
+	CL.FilterJob(small, "", nil, function(out) now = #out end)
+	eq(now, 50, "a short chat is done at once")
+end)
+
+step("search: the chat marks matches only while a search is open, and the count says '2 of 3'", function()
+	local m = loadModule("modules/Search.lua", { setup = function(addon) addon.ChatLines = CL end })
+	local entries = {}
+	for i = 1, 5 do entries[i] = { message = ("|Hplayer:P%d|h[P%d]|h: %s"):format(i, i, i % 2 == 1 and "EverlookDB rocks" or "spam") } end
+	local cf = CreateFrame("Frame", "ChatFrame78")
+	local callbacks = {}
+	cf.historyBuffer = { GetEntryAtIndex = function(_, i) return entries[i] end }
+	function cf:GetNumMessages() return #entries end
+	function cf:AddOnDisplayRefreshedCallback(fn) callbacks[#callbacks + 1] = fn end
+	cf.offset = 0
+	function cf:SetScrollOffset(n) self.offset = n end
+	function cf:GetScrollOffset() return self.offset end
+	function cf:ScrollToBottom() self.offset = 0 end
+	cf.visibleLines = {}
+	for i = 1, 3 do
+		local fs = cf:CreateFontString()
+		cf.visibleLines[i] = fs
+	end
+	function cf:MarkDisplayDirty()
+		for i, fs in ipairs(self.visibleLines) do fs.messageInfo = entries[i]; fs:SetText(entries[i].message); fs:Show() end
+		for _, fn in ipairs(callbacks) do fn(self) end
+	end
+	m.searchBoxes.ChatFrame78 = m:CreateSearchBox(cf)
+	local box = m.searchBoxes.ChatFrame78
+	m:OpenSearch(cf)
+	box:SetText("everlookdb")
+	m:UpdateMatches(box)
+	m:Step(box, 0)
+	m:Step(box, 1)
+	eq(box.count:GetText(), "2 of 3", "count")
+	check(cf.visibleLines[1]:GetText():find("|c", 1, true), "a match is marked in the chat")
+	eq(cf.visibleLines[2]:GetText(), entries[2].message, "a line without it is left alone")
+	m:Step(box, 1)
+	m:Step(box, 1)
+	eq(box.count:GetText(), "3 of 3", "stops at the oldest")
+	m:CloseSearch(box)
+	eq(cf.visibleLines[1]:GetText(), entries[1].message, "closed: the chat as it was")
+	check(m.hl == nil, "no search left")
 end)
 
 print(string.format("\n%d passed, %d failed", passes, #failures))

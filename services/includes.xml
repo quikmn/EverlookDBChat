@@ -10,5 +10,7 @@
 	<Script file="textcolor.lua"/>
 	<Script file="channelapi.lua"/>
 	<Script file="chatui.lua"/>
+	<Script file="chatlines.lua"/>
+	<Script file="linewindow.lua"/>
 	<Script file="bayesclassifier.lua"/>
 </Ui>

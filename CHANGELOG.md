@@ -1,7 +1,14 @@
 # EverlookDB Chat
 
-## v0.6.0 (2026-12-25)
+## v0.6.0 (2027-01-01)
 
+- Search shows what it found. Every match is marked in the chat itself: the word on a bright box (in bright blue on a line that wraps), a faint band behind each line with a match and a blue band behind the one you are on. The box says "2 of 6", and up and down buttons next to it step through the matches (Enter and Shift+Enter still do). Closing the search takes the marks away.
+- Results window: as you search, only the lines with your words show in a large window in the middle of the screen, with time, channel, sender in class colour and the word on a bright box. "6 results for 'everlookdb'" at the top; Older and Newer go from result to result. It can be turned off (Search: Results window as you search); the button next to the search box opens it then.
+- Channels in the results: one chip per channel (General, Trade, Yell, LookingForGroup, ...) with how many lines it has. A click hides that channel's lines, Show all brings them back.
+- Click a result to see it in the chat: the 3 lines before and after it, dimmed. Show in chat scrolls the chat window to it and flashes the line; the chat's search box keeps the search and its button brings the results back.
+- Chat lines: the copy button, /copychat, /echat copy and its key binding open the same large window on that chat window's lines (all the lines it holds, size 14, in their colours). Click a line and Ctrl+C copies it as plain text. Select all and Select shown put the lines (or only the ones listed) in a box, selected, for Ctrl+C: plain text, an item link is [Item Name]. The window moves, resizes and remembers both.
+- Reading and searching thousands of lines runs a few milliseconds per frame, so the game never stops. Nothing runs while the search and the window are closed.
+- Copy text format (BBCode, HTML) is gone: copying gives plain text.
 - New settings, in the same style as the other EverlookDB addons: every feature is a card with a switch, on three pages (Look, Messages, Tools). Click a card for its settings. The old settings window is gone.
 - The settings are right on Chat's page in the EverlookDB window (/edb), with how many features are on in each tab. /echat opens the same pages in Chat's own window.
 - Search settings finds every option, also on pages you haven't opened. `/echat search <words>` does the same from chat.

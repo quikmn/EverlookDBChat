@@ -918,7 +918,9 @@ L["Search/find_results"] = "Find Results:"
 L["Search/module_desc"] = "Adds the ability to search the chatframes."
 L["Search/module_info"] = [=[This module adds a search box to each chat window, hidden until you press Ctrl+F, and the /find command to search the chat history.
 
-Ctrl+F opens the search box while you type in the chat, or while the mouse is over a chat window (not in combat; then use it from the chat box). Type to jump to the newest line that has the text. Enter or the up arrow goes to the next older match, Shift+Enter or the down arrow to the newer one. Esc closes the search and scrolls back down.
+Ctrl+F opens the search box while you type in the chat, or while the mouse is over a chat window (not in combat; then use it from the chat box). Type to jump to the newest line that has the text: every match is marked in the chat, and the box says "2 of 6". Enter, the up arrow or the up button goes to the next older match, Shift+Enter, the down arrow or the down button to the newer one. Esc closes the search and scrolls back down.
+
+Results: only the lines with your words, in a large window in the middle of the screen, with the channels to hide and each line in its place in the chat. It opens as you search (Results window as you search), or with the button next to the box.
 
 Usage:
 
@@ -927,7 +929,7 @@ L["Search/ctrlf_name"] = "Ctrl+F searches the chat"
 L["Search/ctrlf_desc"] = "Ctrl+F opens the search box when you are typing in the chat or the mouse is over a chat window. Anywhere else Ctrl+F does what it always does."
 L["Search/button_name"] = "Search button"
 L["Search/button_desc"] = "A magnifier at the top right of each chat window, seen while the mouse is over it. A click opens the search box."
-L["Search/button_tip"] = "Search this chat. Enter or the arrow keys go to the next match, Esc closes it. Ctrl+F does the same."
+L["Search/button_tip"] = "Search this chat: every match is marked, the results show in a large window. Enter or the arrow keys go to the next match, Esc closes it. Ctrl+F does the same."
 L["Search/module_name"] = "Search"
 L["ServerNames/autoabbreviate_desc"] = "Shorten the server name to 3 letters"
 L["ServerNames/autoabbreviate_name"] = "Auto-abbreviate"

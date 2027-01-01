@@ -118,18 +118,7 @@ EverlookDBChat:AddModuleToLoad(function()
 		}
 	})
 
-	local EverlookDBChatCCFrame, EverlookDBChatCCText, EverlookDBChatCCFrameScrollText
 	EverlookDBChat:SetModuleInit(module.name, function(self)
-		self:CreateCopyFrame()
-
-		EverlookDBChatCCFrameScrollText:SetScript("OnTextChanged", function(this)
-			self:OnTextChanged(this)
-		end)
-		EverlookDBChatCCFrameScrollText:SetScript("OnEscapePressed", function()
-			EverlookDBChatCCFrame:Hide()
-			self.str = nil
-		end)
-
 		EverlookDBChat.RegisterChatCommand("copychat", function()
 			local frame = SELECTED_CHAT_FRAME
 			if frame then
@@ -215,65 +204,16 @@ EverlookDBChat:AddModuleToLoad(function()
 
 	module.str = nil
 
-	function module:GetFormattedLine(line, r, g, b)
-		local fmt = self.db.profile.copyformat
-		local CLR = EverlookDBChat.CLR
-
-		line = line:gsub("|c00000000|r", "")
-
-		if fmt == "plain" then
-			return line
-		end
-
-		if fmt == "bbcode" or fmt == "wowace" then
-			local fline = line:gsub("|c[fF][fF](%w%w%w%w%w%w)", "[color=#%1]"):gsub("|r", "[/color]")
-			return "[color=#" .. CLR:GetHexColor(r, g, b) .. "]" .. fline .. "[/color]"
-		end
-
-		if fmt == "html" then
-			local fline = line:gsub("|c[fF][fF](%w%w%w%w%w%w)", "<font color='#%1'>"):gsub("|r", "</font>")
-			return "<p><font color='#" .. CLR:GetHexColor(r, g, b) .. "' face='monospace'>" .. fline .. "</font></p>"
-		end
-	end
-
+	-- The chat lines window (services/linewindow.lua): the window's lines, large, with a search and Select all.
 	function module:DoCopyChat(frame)
-		local lines = {}
-		for i = 1, frame:GetNumMessages() do
-			local msg = frame:GetMessageInfo(i)
-
-			if msg then
-				if issecretvalue(msg) then
-					lines[#lines + 1] = "<SECRET>"
-				else
-					lines[#lines + 1] = CleanText(msg)
-				end
-			end
+		frame = frame or SELECTED_CHAT_FRAME or DEFAULT_CHAT_FRAME
+		if frame and EverlookDBChat.LineWindow then
+			EverlookDBChat.LineWindow:Toggle(frame)
 		end
-
-		local str = table.concat(lines, "\n")
-		if self.db.profile.copyformat == "wowace" then
-			str = "[bgcolor=black]" .. str .. "[/bgcolor]"
-		end
-		self.str = str
-		EverlookDBChatCCFrameScrollText:SetText(str or "")
-		EverlookDBChatCCText:SetText(PL["ChatFrame"] .. frame:GetName():gsub("ChatFrame", "") .. PL[" Text"])
-		EverlookDBChatCCFrame:Show()
 	end
 
 	function module:CopyChat() -- Used by bindings
 		module:DoCopyChat(SELECTED_CHAT_FRAME)
-	end
-
-	function module:OnTextChanged(this)
-		if self.str and this:GetText() ~= self.str then
-			this:SetText(self.str)
-		end
-		this:GetParent():UpdateScrollChildRect()
-		local _, m = EverlookDBChatCCFrameScrollScrollBar:GetMinMaxValues()
-		if m > 0 and this.max ~= m then
-			this.max = m
-			EverlookDBChatCCFrameScrollScrollBar:SetValue(m)
-		end
 	end
 
 	function module:hidebuttons()
@@ -340,36 +280,4 @@ EverlookDBChat:AddModuleToLoad(function()
 		end
 	end
 
-	function module:CreateCopyFrame()
-		EverlookDBChatCCFrame = CreateFrame("Frame", "EverlookDBChatCCFrame", UIParent, "DialogBoxFrame,BackdropTemplate")
-		EverlookDBChatCCFrame:SetSize(500, 400)
-		EverlookDBChatCCFrame:SetBackdrop({
-			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-			tileSize = 16,
-			edgeSize = 16,
-			insets = { left = 5, right = 5, top = 5, bottom = 5 },
-		})
-		-- moving: the family's own mover (EverlookUI 30), never the game's
-		LibStub("EverlookUI-1").Movable(EverlookDBChatCCFrame, { name = "Chat: copy window" })
-
-		EverlookDBChatCCText = EverlookDBChatCCFrame:CreateFontString("EverlookDBChatCCText", "ARTWORK", "GameFontHighlight")
-		EverlookDBChatCCText:SetPoint("TOPLEFT", EverlookDBChatCCFrame, "TOPLEFT", 5, -5)
-
-		local EverlookDBChatCCFrameScroll = CreateFrame("ScrollFrame", "EverlookDBChatCCFrameScroll", EverlookDBChatCCFrame, "UIPanelScrollFrameTemplate")
-		EverlookDBChatCCFrameScroll:SetToplevel(true)
-		EverlookDBChatCCFrameScroll:SetSize(455, 330)
-		EverlookDBChatCCFrameScroll:SetPoint("TOP", EverlookDBChatCCFrame, "TOP", -10, -30)
-		EverlookDBChatCCFrameScroll:SetPoint("BOTTOM", _G["EverlookDBChatCCFrameButton"], "TOP", 0, 5)
-
-		EverlookDBChatCCFrameScrollText = CreateFrame("EditBox", "EverlookDBChatCCFrameScrollText", EverlookDBChatCCFrameScroll)
-		EverlookDBChatCCFrameScrollText:SetSize(450, 344)
-		EverlookDBChatCCFrameScrollText:SetMultiLine(true)
-		EverlookDBChatCCFrameScrollText:SetAutoFocus(true)
-		EverlookDBChatCCFrameScrollText:EnableMouse(true)
-		EverlookDBChatCCFrameScrollText:SetMaxLetters(999999)
-		EverlookDBChatCCFrameScrollText:SetFontObject("ChatFontNormal")
-
-		EverlookDBChatCCFrameScroll:SetScrollChild(EverlookDBChatCCFrameScrollText)
-	end
 end)

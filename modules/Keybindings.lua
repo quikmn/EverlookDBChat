@@ -53,7 +53,7 @@ EverlookDBChat:AddModuleToLoad(function()
 			--	    BINDING_HEADER_EverlookDBChat_TellTarget = PL["EverlookDBChat TellTarget"]
 			--	    BINDING_HEADER_EverlookDBChat_CopyChat = PL["EverlookDBChat CopyChat"]
 			BINDING_NAME_EDBCHAT_NEXTTAB = PL["Next Chat Tab"]
-			BINDING_NAME_EDBCHAT_COPYCHAT = PL["Copy Selected Chat Frame"]
+			BINDING_NAME_EDBCHAT_COPYCHAT = "Chat lines: search and copy this chat window"
 			BINDING_NAME_EDBCHAT_TELLTARGET = PL["TellTarget"]
 			BINDING_NAME_EDBCHAT_SCROLLBOTTOM = "Scroll To Bottom"
 			BINDING_NAME_EDBCHAT_SCROLLTOP = "Scroll To Top"
